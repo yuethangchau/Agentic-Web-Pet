@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Agentic Web Companion</title>
+    <link rel="stylesheet" href="sidepanel.css" />
+  </head>
+  <body>
+    <header>
+      <h1>Agentic Companion</h1>
+      <nav id="tabs">
+        <button data-tab="graph" class="active">Research graph</button>
+        <button data-tab="monitors">Monitors</button>
+        <button data-tab="settings">Settings</button>
+      </nav>
+    </header>
+
+    <main>
+      <section id="tab-graph" class="tab"></section>
+      <section id="tab-monitors" class="tab hidden"></section>
+      <section id="tab-settings" class="tab hidden"></section>
+    </main>
+
+    <div id="toast" class="toast hidden"></div>
+    <script type="module" src="sidepanel.js"></script>
+  </body>
+</html>

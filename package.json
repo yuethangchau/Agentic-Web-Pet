@@ -1,0 +1,18 @@
+{
+  "name": "agentic-browser-extension",
+  "version": "0.1.0",
+  "description": "Chrome/Edge MV3 extension that layers an AI agent over the web: fact-checking, context bridging, in-situ rewriting, monitors and a cross-tab research graph.",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "build": "npm run typecheck && node build.mjs",
+    "watch": "node build.mjs --watch",
+    "test": "npm run build && node smoke-extension.mjs"
+  },
+  "devDependencies": {
+    "@types/chrome": "^0.2.5",
+    "esbuild": "^0.25.0",
+    "typescript": "^7.0.2"
+  }
+}
