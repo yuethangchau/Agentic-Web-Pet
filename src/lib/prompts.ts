@@ -1,4 +1,4 @@
-import type { GraphDoc, MonitorState, Page, RewriteMode } from './types';
+import type { CodeSnippet, GraphDoc, MonitorState, Page, RewriteMode } from './types';
 
 /** Every prompt in one place so behaviour is easy to tune. */
 
@@ -93,6 +93,31 @@ Return JSON:
   "note": "a <=40 word summary suitable for pasting into a ticket"
 }
 Produce 1 query per relevant tool, at most 5.`
+};
+
+export const CODE_EXPLAIN = {
+  system:
+    "You are a senior engineer reading a colleague's pull request. You explain a small piece of " +
+    'code precisely and without padding. You only describe what the code in front of you does; ' +
+    'when behaviour depends on something outside the snippet, you say so instead of guessing.',
+  user: (snippet: CodeSnippet): string => `Explain the SELECTED code.
+
+FILE: ${snippet.path || '(unknown)'}${snippet.repo ? ` — ${snippet.repo}` : ''}
+LANGUAGE: ${snippet.language || '(infer from the code)'}
+LINES: ${snippet.startLine ? `${snippet.startLine}-${snippet.endLine}` : '(unknown)'}
+${snippet.isDiff ? 'This is a diff: "+" lines were added, "-" lines were removed.\n' : ''}
+SELECTED:
+\`\`\`
+${snippet.code}
+\`\`\`
+${snippet.context ? `\nSURROUNDING LINES (context only — the selection sits inside this window, do not explain the rest):\n\`\`\`\n${snippet.context}\n\`\`\`\n` : ''}
+Return JSON:
+{
+  "summary": "one sentence, <=25 words: what this code does",
+  "steps": ["<=18 words each, in execution order, max 5"],
+  "notes": ["a bug, edge case or review question worth raising, <=18 words each, max 3"]
+}
+Return an empty "notes" array if there is nothing worth flagging.`
 };
 
 export const MONITOR_CHECK = {

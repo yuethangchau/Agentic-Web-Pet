@@ -15,6 +15,7 @@
 .awc-launcher,
 .awc-selbar,
 .awc-selpanel,
+.awc-wiki,
 .awc-toast {
   --awc-bg: #ffffff;
   --awc-fg: #0f172a;
@@ -33,6 +34,7 @@
 .awc-rail *,
 .awc-selbar *,
 .awc-selpanel *,
+.awc-wiki *,
 .awc-toast * {
   box-sizing: border-box;
   font-family: inherit;
@@ -43,6 +45,7 @@
   .awc-launcher,
   .awc-selbar,
   .awc-selpanel,
+  .awc-wiki,
   .awc-toast {
     --awc-bg: #0f172a;
     --awc-fg: #e2e8f0;
@@ -407,6 +410,115 @@
   flex: 1;
   color: var(--awc-muted);
   font-size: 12px;
+}
+
+/* ---------- code review ---------- */
+.awc-code-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 6px;
+}
+.awc-code-where {
+  flex: 1;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 11px;
+  color: var(--awc-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.awc-code-tag {
+  flex: 0 0 auto;
+  font-size: 10px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  border: 1px solid var(--awc-line);
+  color: var(--awc-accent);
+}
+.awc-code-steps {
+  margin: 8px 0 0;
+  padding-left: 18px;
+  font-size: 12px;
+}
+.awc-code-steps li {
+  margin-bottom: 4px;
+}
+.awc-code-notes {
+  margin-top: 10px;
+  padding-top: 8px;
+  border-top: 1px solid var(--awc-line);
+}
+.awc-code-notes-head {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--awc-warn);
+  margin-bottom: 4px;
+}
+.awc-code-notes ul {
+  margin: 0;
+  padding-left: 18px;
+  font-size: 12px;
+  color: var(--awc-muted);
+}
+.awc-code-notes li {
+  margin-bottom: 4px;
+}
+
+/* ---------- DeepWiki chip ---------- */
+.awc-wiki {
+  display: flex;
+  align-items: stretch;
+  background: var(--awc-bg);
+  border: 1px solid var(--awc-line);
+  border-radius: 8px;
+  overflow: hidden;
+  opacity: 0.7;
+  box-shadow: 0 4px 14px rgba(15, 23, 42, 0.16);
+  transition: opacity 0.15s ease;
+}
+.awc-wiki:hover {
+  opacity: 1;
+}
+.awc-wiki-open {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  border: 0;
+  background: transparent;
+  color: var(--awc-fg);
+  padding: 5px 10px;
+  cursor: pointer;
+  text-align: left;
+}
+.awc-wiki-open:hover {
+  background: var(--awc-line);
+}
+.awc-wiki-label {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--awc-accent);
+}
+.awc-wiki-repo {
+  font-size: 11px;
+  color: var(--awc-muted);
+  max-width: 190px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.awc-wiki-x {
+  border: 0;
+  border-left: 1px solid var(--awc-line);
+  background: transparent;
+  color: var(--awc-muted);
+  font-size: 11px;
+  padding: 0 8px;
+  cursor: pointer;
+}
+.awc-wiki-x:hover {
+  background: var(--awc-line);
+  color: var(--awc-fg);
 }
 
 /* ---------- toasts ---------- */

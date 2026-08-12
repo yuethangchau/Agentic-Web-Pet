@@ -573,6 +573,28 @@ try {
   panel = await openHarnessPanel();
   const panelText = await panel.eval('document.body.innerText');
   check('dashboard renders', /Research graph/.test(panelText || ''), JSON.stringify(panelText).slice(0, 120));
+
+  /* the pet is the landing tab: 3D canvas, vitals and the task loop */
+  check('pet tab renders vitals', /Health/.test(panelText || '') && /Energy/.test(panelText || ''));
+  check(
+    'pet mounts a WebGL scene',
+    await panel.eval('!!document.querySelector("canvas.pet-canvas")?.getContext("webgl2")')
+  );
+  check(
+    'pet canvas has drawing buffer',
+    await panel.eval('document.querySelector("canvas.pet-canvas").width > 0')
+  );
+  const pet = JSON.parse(await panel.call({ type: 'pet:get' }));
+  check('pet:get returns derived vitals', pet?.ok === true && typeof pet.data?.vitals?.health === 'number', JSON.stringify(pet).slice(0, 160));
+  check('pet reports observed tab count', (pet?.data?.habits?.tabs ?? 0) >= 0 && typeof pet.data.mood === 'string', String(pet?.data?.mood));
+
+  const joyBefore = JSON.parse(await panel.call({ type: 'pet:get' })).data.vitals.joy;
+  const newTask = JSON.parse(await panel.call({ type: 'pet:taskAdd', text: 'Ship the pet' }));
+  check('task added', newTask?.ok === true && newTask.data[0]?.text === 'Ship the pet');
+  const toggled = JSON.parse(await panel.call({ type: 'pet:taskToggle', id: newTask.data[0].id }));
+  check('checking off a task feeds the pet', toggled?.ok === true && toggled.data.pet.vitals.joy > joyBefore, `${joyBefore} -> ${toggled?.data?.pet?.vitals?.joy}`);
+  check('completed task counted in habits', toggled?.data?.pet?.habits?.tasksDone === 1);
+
   await panel.eval('document.querySelector(\'[data-tab="monitors"]\').click()');
   await sleep(1200);
   const monitorsText = await panel.eval('document.body.innerText');

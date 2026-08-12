@@ -1,6 +1,19 @@
 import { asArray, asNumber, asString } from './coerce';
 import type { Connector, Settings } from './types';
 
+/** Sites that feed the pet by default; users can edit both lists in settings. */
+export const FOCUS_SITES = [
+  'github.com', 'gitlab.com', 'stackoverflow.com', 'developer.mozilla.org',
+  'docs.google.com', 'notion.so', 'linear.app', 'atlassian.net', 'figma.com',
+  'arxiv.org', 'scholar.google.com', 'coursera.org', 'khanacademy.org', 'leetcode.com'
+];
+
+export const DISTRACT_SITES = [
+  'x.com', 'twitter.com', 'instagram.com', 'tiktok.com', 'facebook.com',
+  'reddit.com', 'youtube.com', 'twitch.tv', 'netflix.com', 'pinterest.com',
+  '9gag.com', 'buzzfeed.com'
+];
+
 export const DEFAULTS: Settings = {
   provider: 'gemini',
   apiKey: '',
@@ -9,13 +22,18 @@ export const DEFAULTS: Settings = {
   ambient: false,
   ambientDomains: [],
   inlineBadges: true,
+  deepwiki: true,
   connectors: [
     { name: 'GitHub', url: 'https://github.com/search?q={q}&type=issues' },
     { name: 'Jira', url: '' },
     { name: 'Notion', url: 'https://www.notion.so/search?q={q}' },
     { name: 'Figma', url: 'https://www.figma.com/files/search?model_type=files&q={q}' }
   ],
-  maxChars: 12000
+  maxChars: 12000,
+  pet: true,
+  tabBudget: 20,
+  focusSites: FOCUS_SITES,
+  distractSites: DISTRACT_SITES
 };
 
 export async function getSettings(): Promise<Settings> {
@@ -31,13 +49,26 @@ export async function getSettings(): Promise<Settings> {
     baseUrl: asString(saved.baseUrl),
     ambient: saved.ambient === true,
     inlineBadges: saved.inlineBadges !== false,
+    deepwiki: saved.deepwiki !== false,
     ambientDomains: asArray<unknown>(saved.ambientDomains).map(asString).filter(Boolean),
     connectors: asArray<Partial<Connector>>(saved.connectors).map((c) => ({
       name: asString(c.name),
       url: asString(c.url)
     })),
-    maxChars: asNumber(saved.maxChars, DEFAULTS.maxChars)
+    maxChars: asNumber(saved.maxChars, DEFAULTS.maxChars),
+    pet: saved.pet !== false,
+    tabBudget: Math.max(5, asNumber(saved.tabBudget, DEFAULTS.tabBudget)),
+    focusSites: domainList(saved.focusSites, DEFAULTS.focusSites),
+    distractSites: domainList(saved.distractSites, DEFAULTS.distractSites)
   };
+}
+
+/** An empty list means "never customised", so fall back to the shipped defaults. */
+function domainList(value: unknown, fallback: string[]): string[] {
+  if (value === undefined || value === null) return fallback;
+  return asArray<unknown>(value)
+    .map((entry) => asString(entry).trim().toLowerCase())
+    .filter(Boolean);
 }
 
 export async function saveSettings(patch: Partial<Settings>): Promise<Settings> {

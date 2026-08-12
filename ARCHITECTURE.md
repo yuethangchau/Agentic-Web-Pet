@@ -111,11 +111,11 @@ Every permission in `manifest.json`, and what it actually buys:
 
 | Permission | Used for | Where |
 |---|---|---|
-| `storage` | Settings (sync) and cache/monitors/graph (local) | worker, panel |
-| `tabs` | Enumerating open tabs for cross-tab synthesis | worker |
+| `storage` | Settings (sync) and cache/monitors/graph/pet (local) | worker, panel |
+| `tabs` | Enumerating open tabs for cross-tab synthesis, and sampling tab count, staleness and the active site for the pet | worker |
 | `scripting` | Reading text from other tabs (`executeScript`) | worker |
 | `activeTab` | Acting on the current tab from the toolbar | worker |
-| `alarms` | Waking the worker on a schedule for monitors | worker |
+| `alarms` | Waking the worker on a schedule for monitors and the pet's one-minute tick | worker |
 | `notifications` | Desktop alert when a monitor condition fires | worker |
 | `contextMenus` | Right-click → cross-reference / monitor / add to graph | worker |
 | `sidePanel` | The dashboard sidebar | worker, panel |
@@ -155,6 +155,8 @@ so no caller has to guess how failures arrive.
 | `page:analyze` | Fact-check a page (cached) |
 | `page:rewrite` | Rewrite a page in a given mode (cached) |
 | `selection:bridge` | Turn a selection into tool-specific queries |
+| `code:explain` | Explain a highlighted code snippet (cached) |
+| `repo:wiki` | Look up a DeepWiki page for `owner/repo` (cached) |
 | `graph:add` | Summarise a page into the research graph |
 | `graph:docs` / `graph:remove` / `graph:clear` | Manage graph sources |
 | `graph:synthesis` / `graph:synthesize` | Read / build the synthesis |
@@ -291,16 +293,27 @@ when you tidy up.
 ```
 chrome.storage.sync        ← follows your browser profile across devices
 └── settings               { provider, apiKey, model, baseUrl, ambient,
-                             ambientDomains[], inlineBadges, connectors[] }
+                             ambientDomains[], inlineBadges, deepwiki, connectors[],
+                             pet, tabBudget, focusSites[], distractSites[] }
 
 chrome.storage.local       ← this machine only
 ├── claims:<hash>          fact-check result          TTL 6h
 ├── rw:<mode>:<hash>       rewritten article          TTL 6h
+├── code:<hash>            code explanation           TTL 6h
+├── wiki:<hash>            DeepWiki lookup            TTL 7d hit / 1d miss
 ├── sum:<hash>             page summary               TTL 24h
 ├── graph:docs             research graph sources     no TTL, max 12
 ├── graph:synthesis        last synthesis result      no TTL
+├── pet                    vitals, habits, level, 14-day history
+├── petRuntime             last tick, current site streak, per-tab last-seen
+├── petTasks               the to-do list that feeds the pet
 └── monitors               monitor definitions + last state, hash, result
 ```
+
+The pet writes on a one-minute alarm, so its state must survive worker eviction between
+every tick. `petRuntime.lastTick` is what makes that safe: vitals advance by the elapsed
+wall-clock time (capped at six minutes) rather than by tick count, so a worker that slept
+through twenty minutes does not silently forgive twenty minutes of open tabs.
 
 Cache keys are `djb2(url + a prefix of the page text)` — cheap, and text-sensitive so an
 edited page re-analyses rather than serving a stale verdict. The prefix is 2,000 characters
@@ -395,9 +408,15 @@ and URL, and — for the bridge — your selected text. Nothing else. Not cookie
 fields, not the full DOM.
 
 **When it leaves:** only on an action you take — opening the rail, selecting text,
-rewriting, adding to the graph, or a monitor whose page changed. The one exception is
-**ambient mode**, off by default, which auto-opens the rail on article-like pages and
-therefore auto-sends. That's the trade-off you accept by enabling it.
+rewriting, adding to the graph, or a monitor whose page changed. There are two exceptions,
+both a single checkbox in Settings:
+
+- **Ambient mode**, off by default, auto-opens the rail on article-like pages and therefore
+  auto-sends. That's the trade-off you accept by enabling it.
+- **DeepWiki links**, on by default, sends `owner/repo` — and nothing else, no page content —
+  to `deepwiki.com` when you land on a GitHub repo, to find out whether a wiki exists. The
+  response HTML is pattern-matched for one marker and discarded; it is never parsed or
+  rendered.
 
 **The key** is written by the settings form, stored in `chrome.storage.sync`, and read only
 by the service worker. It is sent as a header, never a query parameter, so it can't end up

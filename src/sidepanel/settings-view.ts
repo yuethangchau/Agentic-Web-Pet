@@ -37,6 +37,7 @@ export async function renderSettings(container: HTMLElement): Promise<void> {
 
   const ambient = h('input', { type: 'checkbox', checked: settings.ambient });
   const inlineBadges = h('input', { type: 'checkbox', checked: settings.inlineBadges });
+  const deepwiki = h('input', { type: 'checkbox', checked: settings.deepwiki });
   const domains = h('input', {
     value: settings.ambientDomains.join(', '),
     placeholder: 'arxiv.org, news.ycombinator.com (blank = all sites)'
@@ -46,6 +47,22 @@ export async function renderSettings(container: HTMLElement): Promise<void> {
     name: connector.name,
     input: h('input', { value: connector.url, placeholder: 'search URL with {q}, e.g. https://…?q={q}' })
   }));
+
+  const pet = h('input', { type: 'checkbox', checked: settings.pet });
+  const tabBudget = h('input', { type: 'number', min: '5', step: '5', value: String(settings.tabBudget) });
+  const focusSites = h('textarea', {
+    value: settings.focusSites.join(', '),
+    placeholder: 'github.com, docs.google.com'
+  });
+  const distractSites = h('textarea', {
+    value: settings.distractSites.join(', '),
+    placeholder: 'reddit.com, tiktok.com'
+  });
+  const domainsOf = (field: HTMLTextAreaElement): string[] =>
+    field.value
+      .split(',')
+      .map((domain) => domain.trim().toLowerCase())
+      .filter(Boolean);
 
   const save = h(
     'button',
@@ -61,11 +78,16 @@ export async function renderSettings(container: HTMLElement): Promise<void> {
               baseUrl: baseUrl.value.trim(),
               ambient: ambient.checked,
               inlineBadges: inlineBadges.checked,
+              deepwiki: deepwiki.checked,
               ambientDomains: domains.value
                 .split(',')
                 .map((domain) => domain.trim())
                 .filter(Boolean),
-              connectors: connectors.map((c) => ({ name: c.name, url: c.input.value.trim() }))
+              connectors: connectors.map((c) => ({ name: c.name, url: c.input.value.trim() })),
+              pet: pet.checked,
+              tabBudget: Math.max(5, Number(tabBudget.value) || 20),
+              focusSites: domainsOf(focusSites),
+              distractSites: domainsOf(distractSites)
             }
           });
           toast('Settings saved');
@@ -119,8 +141,22 @@ export async function renderSettings(container: HTMLElement): Promise<void> {
     h('h2', {}, 'Behaviour'),
     h('div', { class: 'inline' }, ambient, h('span', {}, 'Open the rail automatically on article pages')),
     h('div', { class: 'inline' }, inlineBadges, h('span', {}, 'Insert inline trust badges into the page')),
+    h(
+      'div',
+      { class: 'inline' },
+      deepwiki,
+      h('span', {}, 'Offer a DeepWiki link on GitHub repos (sends owner/repo to deepwiki.com)')
+    ),
     h('label', {}, 'Limit ambient mode to these domains'),
     domains,
+    h('h2', {}, 'Virtual pet'),
+    h('div', { class: 'inline' }, pet, h('span', {}, 'Track habits and show the pet on the toolbar icon')),
+    h('label', {}, 'Tab budget (energy drains past this many open tabs)'),
+    tabBudget,
+    h('label', {}, 'Sites that count as focused work'),
+    focusSites,
+    h('label', {}, 'Sites that count as distraction'),
+    distractSites,
     h('h2', {}, 'Tool connectors'),
     h('p', { class: 'hint' }, 'Search URL templates. {q} is replaced with the generated query.'),
     ...connectors.map((c) => h('div', {}, h('label', {}, c.name), c.input)),

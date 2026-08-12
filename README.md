@@ -67,6 +67,7 @@ available to new users** — both return 404.
 | Fact-check a page | 1, then cached 6h |
 | Rewrite a page | 1 per mode, then cached 6h |
 | Cross-reference / Explain a selection | 1 |
+| Explain highlighted code | 1, then cached 6h |
 | Capture open tabs | 1 per tab, cached 24h |
 | Synthesize the research graph | 1 |
 | **Monitor check** | **0 if the page is unchanged**, 1 if it changed |
@@ -129,12 +130,42 @@ bar appears:
   right search in a new tab. It also drafts a ticket-ready note you can copy with the
   source URL and quote attached.
 - **✎ Explain** — a technical explanation of just the selection, rendered inline.
+- **‹› Explain code** — replaces **✎ Explain** when the selection is code. See below.
 
 You can also right-click a selection → **Cross-reference with my tools**.
 
 Connectors are plain URL templates in Settings, where `{q}` is replaced by the generated
 query — so you can point them at your own Jira instance, a private Notion workspace, or
 anything else with a search URL. Tools with no template fall back to a web search.
+
+### 3b. Code review companion (GitHub)
+
+Highlight a few lines in a GitHub file, a PR diff, or a fenced code block in a comment, and
+the action bar offers **‹› Explain code**. Instead of copying the snippet into a chat model
+and losing all its context, the extension reads the context off the page for you:
+
+| Picked up automatically | From |
+|---|---|
+| File path and language | `data-tagsearch-path` / `data-tagsearch-lang`, or the URL |
+| Line range | The line-number cells, so the answer cites `src/lib/llm.ts:88-104` |
+| `+` / `-` markers | Diff rows, so a review of a change reads as a change |
+| ±20 surrounding lines | The same file, as context the model may read but must not explain |
+
+The answer is deliberately small: one sentence on what the code does, up to five steps in
+execution order, and up to three **Worth a look** notes — a bug, an edge case, or a
+question worth raising on the PR. Whole lines are always sent, never the exact characters
+you dragged over, because half a line explains nothing. Selections are capped at 400 lines
+and 6,000 characters, and each result is cached for 6 hours.
+
+This works on any site for text inside `<pre>` or `<code>`; the line numbers and diff
+markers are the GitHub-specific part.
+
+**DeepWiki links.** When you land on a `github.com/owner/repo` page, the worker asks
+[deepwiki.com](https://deepwiki.com) whether that repo already has a generated wiki. If it
+does, a small chip appears above the ◈ launcher — one click opens it, ✕ hides it for that
+repo. Nothing appears when the repo isn't indexed. Only `owner/repo` is sent, the answer is
+cached (7 days for a hit, 1 day for a miss), and the whole lookup is one checkbox away from
+off in Settings.
 
 ### 4. Semantic Web Tailor (in-situ rewriting)
 
@@ -186,6 +217,34 @@ page to research graph**.
 
 ---
 
+### 7. Byte, the habit-powered virtual pet
+
+A 3D companion lives on the toolbar button and in the **Pet** tab. Its health is a pure
+function of your digital habits — nothing can be topped up directly, so the only way to
+make it better is to change what drains it.
+
+| Stat | Goes up when | Goes down when |
+|---|---|---|
+| **Energy** | Your open-tab count is inside the budget | Every tab past the budget, all day long |
+| **Focus** | You're on a site you marked as work | Distraction sites, at double the rate once a session passes 12 unbroken minutes |
+| **Kempt** | No tabs have gone stale | Tabs sit untouched for 8+ hours — the pet visibly grows smudges and attracts flies |
+| **Joy** | Tasks get checked off, or the agent does real work for you | Slowly, always; faster while doomscrolling |
+
+Health is the weighted mean, and it drives everything you see: colour, posture, ear droop,
+blink rate, a rain cloud when things are grim, and the face drawn onto the toolbar icon
+(with the current health as its badge). The mood also shows through the antenna light, so
+it stays readable even when the pet is looking away.
+
+- **Tidy stale tabs** closes every unpinned, non-audible tab untouched for 8+ hours — the
+  only thing that restores *Kempt*.
+- **Tasks** are the pet's food. Checking one off is a full meal; so is running a
+  fact-check or adding a source to the research graph.
+- Poke the pet, or drag across the stage to look around it.
+
+Turn the whole thing off with a single setting; the toolbar icon reverts to the static one.
+
+---
+
 ## Settings reference
 
 | Setting | Default | Notes |
@@ -197,6 +256,11 @@ page to research graph**.
 | Ambient mode | off | Auto-open the rail on article-like pages |
 | Ambient domains | all | Comma-separated suffixes, e.g. `arxiv.org, news.ycombinator.com` |
 | Inline badges | on | Inject trust badges into the page DOM |
+| DeepWiki links | on | Ask deepwiki.com whether the GitHub repo you're on has a generated wiki |
+| Virtual pet | on | Track habits, and draw the pet onto the toolbar icon |
+| Tab budget | 20 | Energy starts draining past this many open tabs |
+| Focus sites | 15 presets | Comma-separated suffixes that count as real work |
+| Distraction sites | 12 presets | Comma-separated suffixes that drain focus |
 | Connectors | GitHub / Notion / Figma preset | URL templates using `{q}` |
 
 Results are cached in `chrome.storage.local` (6 hours for analyses and rewrites, 24 hours
@@ -248,6 +312,14 @@ src/background/
   analysis.ts          claims, rewriting, bridging, summarising
   monitors.ts          alarm scheduling, state extraction, condition evaluation
   graph.ts             research-graph store and synthesis
+  pet.ts               habit sampling and the vitals model
+  pet-icon.ts          the pet's face, drawn into the toolbar icon
+src/pet/
+  math.ts              mat4 / vec3, just enough for one scene
+  geometry.ts          procedural meshes: lathes, tubes, parametric patches
+  renderer.ts          WebGL2 forward renderer (wrapped diffuse, rim, blobs, sprites)
+  model.ts             the character itself: parts, palette, mood-driven pose
+  scene.ts             render loop, particles, pointer tracking
 src/content/
   index.ts             entry point
   rail.ts              side rail (Facts / Tailor / Tools)
@@ -257,7 +329,7 @@ src/content/
   rewrite.ts           in-place DOM rewriting with restore
   ui.ts                shadow-DOM helpers and messaging
   content.css          all page-side and shadow-root styles
-src/sidepanel/         dashboard: research graph, monitors, settings
+src/sidepanel/         dashboard: pet, research graph, monitors, settings
 ```
 
 All UI is rendered inside shadow roots so page CSS cannot break it, and page CSS cannot be
@@ -283,6 +355,9 @@ the full message protocol, and the storage layout.
 - Only the extracted article body is sent (capped at 12,000 characters), not the whole DOM.
 - Nothing is sent until you actively open the rail, select text, or run an action —
   unless you enable ambient mode.
+- The pet's habit tracking never leaves your machine and never reaches the model. It reads
+  the active tab's **hostname** only — never the path, query or page content — and stores
+  nothing but running counters in `chrome.storage.local`.
 - Fact-checking reflects the model's knowledge; it does not perform live web retrieval.
   Treat verdicts as a prompt to look closer, not as ground truth. Citations are named
   conservatively and URLs are omitted when the model isn't confident.

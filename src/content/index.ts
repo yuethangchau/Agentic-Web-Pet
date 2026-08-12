@@ -1,6 +1,7 @@
 import { errorMessage } from '../lib/errors';
 import { extractPage } from '../lib/extract';
 import type { TabMessage } from '../lib/messages';
+import { initRepoWiki } from './code';
 import { ensureRail, openRail, promptMonitor, toggleRail } from './rail';
 import { initSelectionBar, runBridge } from './selection';
 import { bg, toast } from './ui';
@@ -12,6 +13,7 @@ if (window.top === window && document.body) {
 async function init(): Promise<void> {
   ensureRail();
   initSelectionBar();
+  initRepoWiki();
 
   chrome.runtime.onMessage.addListener((message: TabMessage) => {
     switch (message.type) {

@@ -1,10 +1,16 @@
 import type {
   Analysis,
   Bridge,
+  CodeExplanation,
+  CodeSnippet,
   GraphDoc,
   Monitor,
   NewMonitor,
   Page,
+  PetSnapshot,
+  PetTask,
+  RepoRef,
+  RepoWiki,
   Rewrite,
   RewriteMode,
   Settings,
@@ -26,6 +32,9 @@ export interface Messages {
     result: Bridge;
   };
 
+  'code:explain': { payload: { snippet: CodeSnippet }; result: CodeExplanation };
+  'repo:wiki': { payload: RepoRef; result: RepoWiki };
+
   'graph:add': { payload: { page: Page }; result: { docs: GraphDoc[] } };
   'graph:docs': { payload: void; result: GraphDoc[] };
   'graph:remove': { payload: { url: string }; result: GraphDoc[] };
@@ -38,6 +47,15 @@ export interface Messages {
   'monitors:add': { payload: NewMonitor; result: Monitor };
   'monitors:remove': { payload: { id: string }; result: Monitor[] };
   'monitors:check': { payload: { id: string }; result: Monitor };
+
+  'pet:get': { payload: void; result: PetSnapshot };
+  'pet:play': { payload: void; result: PetSnapshot };
+  'pet:tidy': { payload: void; result: { closed: number; pet: PetSnapshot } };
+  'pet:rename': { payload: { name: string }; result: PetSnapshot };
+  'pet:tasks': { payload: void; result: PetTask[] };
+  'pet:taskAdd': { payload: { text: string }; result: PetTask[] };
+  'pet:taskToggle': { payload: { id: string }; result: { tasks: PetTask[]; pet: PetSnapshot } };
+  'pet:taskRemove': { payload: { id: string }; result: PetTask[] };
 
   'ui:openPanel': { payload: void; result: void };
   'ui:openTab': { payload: { url: string }; result: void };

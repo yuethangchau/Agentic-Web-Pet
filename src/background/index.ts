@@ -3,8 +3,10 @@ import type { MessageHandlers, MessageType, TabMessage } from '../lib/messages';
 import { getSettings, saveSettings } from '../lib/store';
 import type { GraphDoc, Page } from '../lib/types';
 import { analyzeClaims, bridgeSelection, rewritePage, summarizePage } from './analysis';
+import { explainCode, repoWiki } from './code';
 import * as graph from './graph';
 import * as monitors from './monitors';
+import * as pet from './pet';
 
 /* ---------------- lifecycle ---------------- */
 
@@ -27,14 +29,19 @@ chrome.runtime.onInstalled.addListener(() => {
     });
   });
   run(monitors.initMonitors());
+  run(pet.initPet());
 });
 
-chrome.runtime.onStartup.addListener(() => run(monitors.initMonitors()));
+chrome.runtime.onStartup.addListener(() => {
+  run(monitors.initMonitors());
+  run(pet.initPet());
+});
 
 chrome.sidePanel?.setPanelBehavior?.({ openPanelOnActionClick: true }).catch(() => {});
 
 chrome.alarms.onAlarm.addListener((alarm) => {
   if (alarm.name === monitors.MONITOR_ALARM) run(monitors.runDueMonitors());
+  if (alarm.name === pet.PET_ALARM) run(pet.tick());
 });
 
 chrome.commands.onCommand.addListener((command) => {
@@ -75,14 +82,26 @@ function send(tabId: number, message: TabMessage): void {
 
 const handlers: MessageHandlers = {
   'settings:get': () => getSettings(),
-  'settings:set': ({ patch }) => saveSettings(patch),
+  'settings:set': async ({ patch }) => {
+    const settings = await saveSettings(patch);
+    run(pet.initPet());
+    return settings;
+  },
 
-  'page:analyze': ({ page, force }) => analyzeClaims(page, { force }),
+  'page:analyze': async ({ page, force }) => {
+    const analysis = await analyzeClaims(page, { force });
+    run(pet.feed(4));
+    return analysis;
+  },
   'page:rewrite': ({ page, mode }) => rewritePage(page, mode),
   'selection:bridge': ({ selection, context }) => bridgeSelection(selection, context),
 
+  'code:explain': ({ snippet }) => explainCode(snippet),
+  'repo:wiki': ({ owner, repo }) => repoWiki({ owner, repo }),
+
   'graph:add': async ({ page }) => {
     await addPageToGraph(page);
+    run(pet.feed(5));
     return { docs: await graph.getDocs() };
   },
   'graph:docs': () => graph.getDocs(),
@@ -102,6 +121,15 @@ const handlers: MessageHandlers = {
     return monitors.listMonitors();
   },
   'monitors:check': ({ id }) => monitors.checkMonitor(id, { notify: false }),
+
+  'pet:get': () => pet.snapshot(),
+  'pet:play': () => pet.play(),
+  'pet:tidy': () => pet.tidy(),
+  'pet:rename': ({ name }) => pet.rename(name),
+  'pet:tasks': () => pet.listTasks(),
+  'pet:taskAdd': ({ text }) => pet.addTask(text),
+  'pet:taskToggle': ({ id }) => pet.toggleTask(id),
+  'pet:taskRemove': ({ id }) => pet.removeTask(id),
 
   'ui:openPanel': async (_payload, sender) => {
     const windowId = sender.tab?.windowId;

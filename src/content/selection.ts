@@ -1,11 +1,13 @@
 import { errorMessage } from '../lib/errors';
 import { markdownToHtml } from '../lib/markdown';
-import type { Bridge } from '../lib/types';
+import type { Bridge, CodeExplanation, CodeSnippet } from '../lib/types';
+import { readCodeSelection } from './code';
 import { bg, bgAction, createShadowHost, h, toast } from './ui';
 
 let bar: HTMLElement | null = null;
 let panel: HTMLElement | null = null;
 let currentSelection = '';
+let pointer = { x: 0, y: 0 };
 
 function ensure(): HTMLElement | null {
   if (bar) return bar;
@@ -30,8 +32,17 @@ function position(rect: DOMRect): void {
   host.style.transform = `translate(${Math.max(8, left)}px, ${Math.max(8, top)}px)`;
 }
 
+/** A selection inside a textarea has no range, so anchor the bar to the pointer instead. */
+function selectionRect(selection: Selection | null): DOMRect {
+  const rect = selection?.rangeCount ? selection.getRangeAt(0).getBoundingClientRect() : null;
+  return rect && (rect.width || rect.height) ? rect : new DOMRect(pointer.x, pointer.y, 0, 0);
+}
+
 export function initSelectionBar(): void {
-  document.addEventListener('mouseup', onSelectionChanged);
+  document.addEventListener('mouseup', (event) => {
+    pointer = { x: event.clientX, y: event.clientY };
+    onSelectionChanged();
+  });
   document.addEventListener('keyup', (event) => {
     if (event.key === 'Escape') hide();
     else if (event.shiftKey || event.ctrlKey) onSelectionChanged();
@@ -45,28 +56,46 @@ export function initSelectionBar(): void {
 function onSelectionChanged(): void {
   setTimeout(() => {
     const selection = window.getSelection();
-    const text = selection?.toString().trim() ?? '';
-    if (!selection || text.length < 8 || selection.rangeCount === 0) return hide();
-    if (selection.anchorNode?.parentElement?.closest('[data-awc]')) return;
+    const snippet = readCodeSelection();
+    const text = (selection?.toString().trim() || snippet?.code.trim()) ?? '';
+    if (text.length < 8) return hide();
+    if (selection?.anchorNode?.parentElement?.closest('[data-awc]')) return;
 
     currentSelection = text;
     const selbar = ensure();
     if (!selbar) return;
 
-    position(selection.getRangeAt(0).getBoundingClientRect());
-    selbar.replaceChildren(
+    position(selectionRect(selection));
+
+    const buttons: HTMLElement[] = [];
+    if (snippet) {
+      buttons.push(
+        h(
+          'button',
+          { class: 'awc-selbtn', title: 'Explain this code', onclick: () => void explainCode(snippet) },
+          '‹› Explain code'
+        )
+      );
+    }
+    buttons.push(
       h(
         'button',
         { class: 'awc-selbtn', title: 'Cross-reference with your tools', onclick: () => void runBridge() },
         '⇄ Cross-reference'
-      ),
-      h(
-        'button',
-        { class: 'awc-selbtn', title: 'Explain this selection', onclick: () => void explain() },
-        '✎ Explain'
-      ),
-      h('button', { class: 'awc-selbtn ghost', title: 'Dismiss', onclick: hide }, '✕')
+      )
     );
+    if (!snippet) {
+      buttons.push(
+        h(
+          'button',
+          { class: 'awc-selbtn', title: 'Explain this selection', onclick: () => void explain() },
+          '✎ Explain'
+        )
+      );
+    }
+    buttons.push(h('button', { class: 'awc-selbtn ghost', title: 'Dismiss', onclick: hide }, '✕'));
+
+    selbar.replaceChildren(...buttons);
     selbar.classList.add('open');
   }, 0);
 }
@@ -78,7 +107,7 @@ export async function runBridge(selectionOverride?: string): Promise<void> {
   if (selectionOverride) {
     currentSelection = selectionOverride;
     const active = window.getSelection();
-    if (active?.rangeCount) position(active.getRangeAt(0).getBoundingClientRect());
+    position(selectionRect(active));
     ensure()?.classList.add('open');
   }
 
@@ -107,6 +136,47 @@ async function explain(): Promise<void> {
   } catch (error) {
     showPanel(h('div', { class: 'awc-empty' }, errorMessage(error)));
   }
+}
+
+async function explainCode(snippet: CodeSnippet): Promise<void> {
+  showPanel(h('div', { class: 'awc-loading' }, 'Reading the code…'));
+  try {
+    showPanel(codeResult(await bg('code:explain', { snippet }), snippet));
+  } catch (error) {
+    showPanel(h('div', { class: 'awc-empty' }, errorMessage(error)));
+  }
+}
+
+function codeResult(data: CodeExplanation, snippet: CodeSnippet): HTMLElement {
+  const where =
+    [snippet.path, snippet.startLine ? `${snippet.startLine}-${snippet.endLine}` : '']
+      .filter(Boolean)
+      .join(':') ||
+    snippet.repo ||
+    'Selected code';
+
+  return h(
+    'div',
+    { class: 'awc-selpanel-body' },
+    h(
+      'div',
+      { class: 'awc-code-head' },
+      h('span', { class: 'awc-code-where', text: where }),
+      snippet.isDiff ? h('span', { class: 'awc-code-tag' }, 'diff') : null
+    ),
+    h('div', { class: 'awc-intent', text: data.summary }),
+    data.steps.length
+      ? h('ol', { class: 'awc-code-steps' }, data.steps.map((step) => h('li', { text: step })))
+      : null,
+    data.notes.length
+      ? h(
+          'div',
+          { class: 'awc-code-notes' },
+          h('div', { class: 'awc-code-notes-head' }, 'Worth a look'),
+          h('ul', {}, data.notes.map((note) => h('li', { text: note })))
+        )
+      : null
+  );
 }
 
 function bridgeResult(data: Bridge, selection: string): HTMLElement {

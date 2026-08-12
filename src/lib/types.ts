@@ -74,6 +74,41 @@ export interface PageSummary {
   topics: string[];
 }
 
+/** A small, highlighted piece of code plus whatever the page told us about it. */
+export interface CodeSnippet {
+  code: string;
+  language: string;
+  path: string;
+  repo: string;
+  startLine: number;
+  endLine: number;
+  isDiff: boolean;
+  context: string;
+  url: string;
+}
+
+export interface CodeExplanation {
+  summary: string;
+  steps: string[];
+  notes: string[];
+  at: number;
+}
+
+export interface RepoRef {
+  owner: string;
+  repo: string;
+}
+
+/** `off` means the lookup is disabled in settings; `unknown` means we couldn't tell. */
+export const WIKI_STATUSES = ['indexed', 'missing', 'unknown', 'off'] as const;
+export type WikiStatus = (typeof WIKI_STATUSES)[number];
+
+export interface RepoWiki extends RepoRef {
+  url: string;
+  status: WikiStatus;
+  at: number;
+}
+
 export interface GraphDoc extends PageSummary {
   url: string;
   title: string;
@@ -158,6 +193,70 @@ export interface Connector {
   url: string;
 }
 
+/* ---- virtual pet ---- */
+
+export const PET_MOODS = ['ecstatic', 'happy', 'content', 'bored', 'sleepy', 'sad', 'sick'] as const;
+export type PetMood = (typeof PET_MOODS)[number];
+
+/** Every stat is 0-100 and is derived from browsing habits, never set directly. */
+export interface PetVitals {
+  health: number;
+  energy: number;
+  focus: number;
+  hygiene: number;
+  joy: number;
+}
+
+export interface PetHabits {
+  tabs: number;
+  deadTabs: number;
+  focusMinutes: number;
+  distractMinutes: number;
+  doomscrollMinutes: number;
+  tasksDone: number;
+}
+
+export interface PetDay {
+  day: string;
+  health: number;
+  focusMinutes: number;
+  distractMinutes: number;
+  tasksDone: number;
+}
+
+export interface PetTask {
+  id: string;
+  text: string;
+  done: boolean;
+  at: number;
+}
+
+export interface PetState {
+  name: string;
+  vitals: PetVitals;
+  habits: PetHabits;
+  level: number;
+  xp: number;
+  streak: number;
+  day: string;
+  updatedAt: number;
+  fedAt: number;
+  playedAt: number;
+  history: PetDay[];
+}
+
+export interface PetIssue {
+  id: 'tabs' | 'dead' | 'doomscroll' | 'idle' | 'tired' | 'hungry';
+  text: string;
+  severity: 'warn' | 'bad';
+}
+
+export interface PetSnapshot extends PetState {
+  mood: PetMood;
+  says: string;
+  issues: PetIssue[];
+}
+
 export interface Settings {
   provider: 'gemini' | 'openai';
   apiKey: string;
@@ -166,6 +265,11 @@ export interface Settings {
   ambient: boolean;
   ambientDomains: string[];
   inlineBadges: boolean;
+  deepwiki: boolean;
   connectors: Connector[];
   maxChars: number;
+  pet: boolean;
+  tabBudget: number;
+  focusSites: string[];
+  distractSites: string[];
 }

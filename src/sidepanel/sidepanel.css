@@ -136,6 +136,118 @@ th { color: var(--muted); font-weight: 600; }
 svg.graph { width: 100%; border: 1px solid var(--line); border-radius: 8px; }
 svg.graph text { font-size: 9px; fill: currentColor; }
 
+/* ---- virtual pet ---- */
+
+.pet-stage {
+  position: relative;
+  border-radius: 14px;
+  overflow: hidden;
+  background: #0a0e1c;
+  box-shadow: inset 0 0 0 1px var(--line);
+  aspect-ratio: 4 / 3;
+  min-height: 190px;
+}
+.pet-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  cursor: grab;
+}
+.pet-canvas:active { cursor: grabbing; }
+
+.pet-id {
+  position: absolute;
+  top: 8px;
+  left: 10px;
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+}
+.pet-name {
+  width: auto;
+  max-width: 120px;
+  border: 0;
+  padding: 0;
+  background: transparent;
+  color: #f8fafc;
+  font-weight: 700;
+  font-size: 13px;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.65);
+}
+.pet-name:focus { outline: 0; border-bottom: 1px solid rgba(248, 250, 252, 0.6); }
+.pet-level {
+  font-size: 10px;
+  color: rgba(226, 232, 240, 0.7);
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.65);
+}
+
+.pet-says {
+  position: absolute;
+  left: 10px;
+  right: 10px;
+  bottom: 10px;
+  padding: 6px 10px;
+  border-radius: 10px;
+  background: rgba(248, 250, 252, 0.92);
+  color: #0f172a;
+  font-size: 12px;
+  text-align: center;
+  backdrop-filter: blur(3px);
+}
+
+.pet-stats { margin-top: 12px; display: grid; gap: 5px; }
+.pet-stat { display: grid; grid-template-columns: 52px 1fr 26px; align-items: center; gap: 8px; }
+.pet-stat-label { font-size: 11px; color: var(--muted); }
+.pet-stat-value { font-size: 11px; color: var(--muted); text-align: right; font-variant-numeric: tabular-nums; }
+.bar { height: 7px; border-radius: 999px; background: var(--line); overflow: hidden; }
+.bar i { display: block; height: 100%; border-radius: 999px; background: var(--accent); transition: width 0.6s ease; }
+.bar i.ok { background: var(--ok); }
+.bar i.warn { background: var(--warn); }
+.bar i.bad { background: var(--bad); }
+
+.pet-issues { margin-top: 10px; display: grid; gap: 5px; }
+.pet-issue {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12px;
+  padding: 6px 8px;
+  border-radius: 8px;
+  border-left: 3px solid var(--warn);
+  background: color-mix(in srgb, var(--warn) 10%, transparent);
+}
+.pet-issue.bad { border-left-color: var(--bad); background: color-mix(in srgb, var(--bad) 12%, transparent); }
+.pet-issue button { flex: none; }
+
+.pet-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.pet-cell {
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 7px 8px;
+  text-align: center;
+}
+.pet-cell b { display: block; font-size: 15px; font-variant-numeric: tabular-nums; }
+.pet-cell span { font-size: 10px; color: var(--muted); }
+
+.pet-tasks { margin-top: 8px; display: grid; gap: 3px; }
+.pet-task {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  padding: 5px 6px;
+  border-radius: 7px;
+  font-size: 12px;
+  color: var(--fg);
+  cursor: pointer;
+}
+.pet-task:hover { background: color-mix(in srgb, var(--fg) 6%, transparent); }
+.pet-task span { flex: 1; }
+.pet-task.done span { text-decoration: line-through; color: var(--muted); }
+.pet-task-remove { border: 0; padding: 0 5px; line-height: 1; opacity: 0; }
+.pet-task:hover .pet-task-remove { opacity: 1; }
+
 .toast {
   position: fixed;
   left: 12px;
