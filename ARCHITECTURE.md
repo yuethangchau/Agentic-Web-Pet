@@ -294,7 +294,7 @@ when you tidy up.
 chrome.storage.sync        ← follows your browser profile across devices
 └── settings               { provider, apiKey, model, baseUrl, ambient,
                              ambientDomains[], inlineBadges, deepwiki, connectors[],
-                             pet, tabBudget, focusSites[], distractSites[] }
+                             pet, tabBudget, breakMinutes, focusSites[], distractSites[] }
 
 chrome.storage.local       ← this machine only
 ├── claims:<hash>          fact-check result          TTL 6h
@@ -304,8 +304,10 @@ chrome.storage.local       ← this machine only
 ├── sum:<hash>             page summary               TTL 24h
 ├── graph:docs             research graph sources     no TTL, max 12
 ├── graph:synthesis        last synthesis result      no TTL
-├── pet                    vitals, habits, level, 14-day history
-├── petRuntime             last tick, current site streak, per-tab last-seen
+├── pet:byte               Byte's vitals, habits, traits, 14-day history
+├── pet:gugu               Gugu's, kept entirely separate
+├── petActive              which of the two you are looking after
+├── petRuntime             last tick, site streak, screen-time session, per-tab last-seen
 ├── petTasks               the to-do list that feeds the pet
 └── monitors               monitor definitions + last state, hash, result
 ```
@@ -313,7 +315,9 @@ chrome.storage.local       ← this machine only
 The pet writes on a one-minute alarm, so its state must survive worker eviction between
 every tick. `petRuntime.lastTick` is what makes that safe: vitals advance by the elapsed
 wall-clock time (capped at six minutes) rather than by tick count, so a worker that slept
-through twenty minutes does not silently forgive twenty minutes of open tabs.
+through twenty minutes does not silently forgive twenty minutes of open tabs. The same
+record holds `session`, the unbroken screen-time clock, which only a five-minute absence
+resets.
 
 Cache keys are `djb2(url + a prefix of the page text)` — cheap, and text-sensitive so an
 edited page re-analyses rather than serving a stale verdict. The prefix is 2,000 characters

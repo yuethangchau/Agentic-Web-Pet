@@ -32,6 +32,7 @@ export const DEFAULTS: Settings = {
   maxChars: 12000,
   pet: true,
   tabBudget: 20,
+  breakMinutes: 120,
   focusSites: FOCUS_SITES,
   distractSites: DISTRACT_SITES
 };
@@ -58,6 +59,7 @@ export async function getSettings(): Promise<Settings> {
     maxChars: asNumber(saved.maxChars, DEFAULTS.maxChars),
     pet: saved.pet !== false,
     tabBudget: Math.max(5, asNumber(saved.tabBudget, DEFAULTS.tabBudget)),
+    breakMinutes: Math.max(0, asNumber(saved.breakMinutes, DEFAULTS.breakMinutes)),
     focusSites: domainList(saved.focusSites, DEFAULTS.focusSites),
     distractSites: domainList(saved.distractSites, DEFAULTS.distractSites)
   };

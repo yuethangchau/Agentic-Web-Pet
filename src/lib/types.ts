@@ -198,6 +198,28 @@ export interface Connector {
 export const PET_MOODS = ['ecstatic', 'happy', 'content', 'bored', 'sleepy', 'sad', 'sick'] as const;
 export type PetMood = (typeof PET_MOODS)[number];
 
+export const PET_SPECIES = ['byte', 'gugu'] as const;
+export type PetSpecies = (typeof PET_SPECIES)[number];
+
+/** Earned by where you spend time; the highest one becomes the pet's title. */
+export const PET_TRAITS = ['cyber', 'chef', 'wisdom', 'zen'] as const;
+export type PetTrait = (typeof PET_TRAITS)[number];
+
+export const SITE_CATEGORIES = [
+  'cyber', 'chef', 'news', 'academic', 'learning', 'shopping', 'social', 'neutral'
+] as const;
+export type SiteCategory = (typeof SITE_CATEGORIES)[number];
+
+export const PET_ACCESSORIES = ['none', 'grad', 'pirate', 'chef', 'visor', 'glasses'] as const;
+export type PetAccessory = (typeof PET_ACCESSORIES)[number];
+
+/** How the pet carries tab overload, from a fidget to passing out cold. */
+export const PET_STRESS = ['calm', 'anxious', 'panicking', 'fainted'] as const;
+export type PetStress = (typeof PET_STRESS)[number];
+
+export const PET_GAMES = ['catch', 'feed', 'copy'] as const;
+export type PetGame = (typeof PET_GAMES)[number];
+
 /** Every stat is 0-100 and is derived from browsing habits, never set directly. */
 export interface PetVitals {
   health: number;
@@ -214,6 +236,8 @@ export interface PetHabits {
   distractMinutes: number;
   doomscrollMinutes: number;
   tasksDone: number;
+  breaks: number;
+  plays: number;
 }
 
 export interface PetDay {
@@ -232,9 +256,11 @@ export interface PetTask {
 }
 
 export interface PetState {
+  species: PetSpecies;
   name: string;
   vitals: PetVitals;
   habits: PetHabits;
+  traits: Record<PetTrait, number>;
   level: number;
   xp: number;
   streak: number;
@@ -246,15 +272,34 @@ export interface PetState {
 }
 
 export interface PetIssue {
-  id: 'tabs' | 'dead' | 'doomscroll' | 'idle' | 'tired' | 'hungry';
+  id: 'tabs' | 'dead' | 'doomscroll' | 'idle' | 'tired' | 'hungry' | 'break';
   text: string;
   severity: 'warn' | 'bad';
 }
 
+export interface PetRosterEntry {
+  species: PetSpecies;
+  name: string;
+  level: number;
+  health: number;
+  mood: PetMood;
+  active: boolean;
+}
+
+/** What the pet knows about right now: its own state plus the page you are on. */
 export interface PetSnapshot extends PetState {
   mood: PetMood;
   says: string;
   issues: PetIssue[];
+  title: string;
+  stress: PetStress;
+  accessory: PetAccessory;
+  category: SiteCategory;
+  site: string;
+  /** Unbroken minutes at the browser, reset by a real break. */
+  sessionMinutes: number;
+  needsBreak: boolean;
+  roster: PetRosterEntry[];
 }
 
 export interface Settings {
@@ -270,6 +315,7 @@ export interface Settings {
   maxChars: number;
   pet: boolean;
   tabBudget: number;
+  breakMinutes: number;
   focusSites: string[];
   distractSites: string[];
 }

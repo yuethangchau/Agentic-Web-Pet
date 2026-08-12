@@ -587,6 +587,17 @@ try {
   const pet = JSON.parse(await panel.call({ type: 'pet:get' }));
   check('pet:get returns derived vitals', pet?.ok === true && typeof pet.data?.vitals?.health === 'number', JSON.stringify(pet).slice(0, 160));
   check('pet reports observed tab count', (pet?.data?.habits?.tabs ?? 0) >= 0 && typeof pet.data.mood === 'string', String(pet?.data?.mood));
+  check('pet derives context from the active tab', typeof pet?.data?.category === 'string' && typeof pet.data.accessory === 'string', `${pet?.data?.category}/${pet?.data?.accessory}`);
+  check('pet reports a stress level', ['calm', 'anxious', 'panicking', 'fainted'].includes(pet?.data?.stress), String(pet?.data?.stress));
+  check('pet tracks screen time', typeof pet?.data?.sessionMinutes === 'number' && typeof pet.data.needsBreak === 'boolean');
+
+  /* two pets, two sets of stats */
+  check('roster lists both pets', pet?.data?.roster?.length === 2, JSON.stringify(pet?.data?.roster));
+  check('one pet is active', pet?.data?.roster?.filter((entry) => entry.active).length === 1);
+  const swapped = JSON.parse(await panel.call({ type: 'pet:switch', species: 'gugu' }));
+  check('switching pets changes species', swapped?.data?.species === 'gugu' && swapped.data.name === 'Gugu', String(swapped?.data?.species));
+  const guguJoy = swapped.data.vitals.joy;
+  await panel.call({ type: 'pet:switch', species: 'byte' });
 
   const joyBefore = JSON.parse(await panel.call({ type: 'pet:get' })).data.vitals.joy;
   const newTask = JSON.parse(await panel.call({ type: 'pet:taskAdd', text: 'Ship the pet' }));
@@ -594,6 +605,35 @@ try {
   const toggled = JSON.parse(await panel.call({ type: 'pet:taskToggle', id: newTask.data[0].id }));
   check('checking off a task feeds the pet', toggled?.ok === true && toggled.data.pet.vitals.joy > joyBefore, `${joyBefore} -> ${toggled?.data?.pet?.vitals?.joy}`);
   check('completed task counted in habits', toggled?.data?.pet?.habits?.tasksDone === 1);
+  check('feeding only reached the active pet', toggled?.data?.pet?.species === 'byte');
+
+  const otherAfter = JSON.parse(await panel.call({ type: 'pet:switch', species: 'gugu' }));
+  check('the other pet kept its own stats', otherAfter?.data?.vitals?.joy <= guguJoy, `${guguJoy} -> ${otherAfter?.data?.vitals?.joy}`);
+  const rested = JSON.parse(await panel.call({ type: 'pet:break' }));
+  check('taking a break earns zen and clears the clock', rested?.data?.traits?.zen >= 8 && rested.data.sessionMinutes === 0, JSON.stringify(rested?.data?.traits));
+  await panel.call({ type: 'pet:switch', species: 'byte' });
+
+  /* mini-games: playable on demand, and capped so they cannot be farmed */
+  const beforePlay = JSON.parse(await panel.call({ type: 'pet:get' })).data.vitals.joy;
+  const played = JSON.parse(await panel.call({ type: 'pet:game', score: 6 }));
+  check('a finished game rewards the pet', played?.data?.vitals?.joy > beforePlay, `${beforePlay} -> ${played?.data?.vitals?.joy}`);
+  check('games are counted for the day', played?.data?.habits?.plays === 1);
+  for (let i = 0; i < 8; i++) await panel.call({ type: 'pet:game', score: 9 });
+  const farmed = JSON.parse(await panel.call({ type: 'pet:get' }));
+  check('game rewards stop at the daily cap', farmed?.data?.habits?.plays === 6, String(farmed?.data?.habits?.plays));
+
+  await panel.eval('document.querySelector(\'[data-tab="pet"]\').click()');
+  await sleep(900);
+  await panel.eval('[...document.querySelectorAll(".pet-arcade, button")].find(b => b.textContent === "Play \u2026")?.click()');
+  await sleep(200);
+  check('arcade offers three games', await panel.eval('document.querySelectorAll(".pet-arcade button").length === 3'));
+  await panel.eval('document.querySelector(".pet-arcade button").click()');
+  await sleep(500);
+  check('starting a game shows the HUD', await panel.eval('!document.querySelector(".pet-hud").classList.contains("hidden")'));
+  check('the HUD counts down', /Catch/.test(await panel.eval('document.querySelector(".pet-hud").textContent') || ''), JSON.stringify(await panel.eval('document.querySelector(".pet-hud").textContent')));
+  await panel.eval('[...document.querySelectorAll(".pet-arcade button")].find(b => b.textContent === "Stop")?.click()');
+  await sleep(200);
+  check('stopping hides the HUD', await panel.eval('document.querySelector(".pet-hud").classList.contains("hidden")'));
 
   await panel.eval('document.querySelector(\'[data-tab="monitors"]\').click()');
   await sleep(1200);

@@ -8,6 +8,7 @@ import type {
   NewMonitor,
   Page,
   PetSnapshot,
+  PetSpecies,
   PetTask,
   RepoRef,
   RepoWiki,
@@ -49,7 +50,10 @@ export interface Messages {
   'monitors:check': { payload: { id: string }; result: Monitor };
 
   'pet:get': { payload: void; result: PetSnapshot };
+  'pet:switch': { payload: { species: PetSpecies }; result: PetSnapshot };
   'pet:play': { payload: void; result: PetSnapshot };
+  'pet:game': { payload: { score: number }; result: PetSnapshot };
+  'pet:break': { payload: void; result: PetSnapshot };
   'pet:tidy': { payload: void; result: { closed: number; pet: PetSnapshot } };
   'pet:rename': { payload: { name: string }; result: PetSnapshot };
   'pet:tasks': { payload: void; result: PetTask[] };

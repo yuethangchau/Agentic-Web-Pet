@@ -1,5 +1,7 @@
 import { errorMessage } from '../lib/errors';
-import type { PetIssue, PetSnapshot, PetTask } from '../lib/types';
+import type { PetGame, PetIssue, PetSnapshot, PetTask, PetTrait } from '../lib/types';
+import { PET_GAMES, PET_TRAITS } from '../lib/types';
+import { GAME_LABEL } from '../pet/games';
 import { mountPet } from '../pet/scene';
 import type { PetScene } from '../pet/scene';
 import { bg, h, toast } from './dom';
@@ -11,6 +13,19 @@ const STATS = [
   { key: 'hygiene', label: 'Kempt' },
   { key: 'joy', label: 'Joy' }
 ] as const;
+
+const GAME_HINT: Record<PetGame, string> = {
+  catch: 'Tap every treat before it fades.',
+  feed: 'Move the pointer to steer; catch the snacks.',
+  copy: 'Watch the flashes, then click them back in order.'
+};
+
+const TRAIT_LABEL: Record<PetTrait, string> = {
+  cyber: 'Cyber',
+  chef: 'Chef',
+  wisdom: 'Wisdom',
+  zen: 'Zen'
+};
 
 /** Only one pet scene may exist; switching tabs tears the old one down. */
 let live: { scene: PetScene | null; timer: number } | null = null;
@@ -25,9 +40,14 @@ export async function renderPet(container: HTMLElement): Promise<void> {
   const bubble = h('div', { class: 'pet-says' });
   const name = h('input', { class: 'pet-name', maxlength: '24', title: 'Rename', spellcheck: 'false' });
   const level = h('span', { class: 'pet-level' });
-  const stage = h('div', { class: 'pet-stage' }, canvas, bubble, h('div', { class: 'pet-id' }, name, level));
+  const hud = h('div', { class: 'pet-hud hidden' });
+  const stage = h('div', { class: 'pet-stage' }, canvas, bubble, hud, h('div', { class: 'pet-id' }, name, level));
 
+  const switcher = h('div', { class: 'pet-switch' });
+  const context = h('div', { class: 'pet-context' });
+  const arcade = h('div', { class: 'pet-arcade hidden' });
   const bars = h('div', { class: 'pet-stats' });
+  const traits = h('div', { class: 'pet-traits' });
   const issues = h('div', { class: 'pet-issues' });
   const habits = h('div', { class: 'pet-habits' });
   const taskList = h('div', { class: 'pet-tasks' });
@@ -45,10 +65,13 @@ export async function renderPet(container: HTMLElement): Promise<void> {
     scene?.update(next);
     bubble.textContent = next.says;
     if (document.activeElement !== name) name.value = next.name;
-    level.textContent = `lv ${next.level}${next.streak ? ` · ${next.streak}d streak` : ''}`;
+    level.textContent = `${next.title} · lv ${next.level}${next.streak ? ` · ${next.streak}d` : ''}`;
     stage.dataset.mood = next.mood;
+    switcher.replaceChildren(...rosterButtons(next, paint));
+    context.replaceChildren(contextStrip(next));
     bars.replaceChildren(...statBars(next));
-    issues.replaceChildren(...issueCards(next, refreshNow));
+    traits.replaceChildren(traitRow(next));
+    issues.replaceChildren(...issueCards(next, refreshNow, paint));
     habits.replaceChildren(habitGrid(next));
   };
 
@@ -72,17 +95,62 @@ export async function renderPet(container: HTMLElement): Promise<void> {
     'button',
     {
       class: 'btn',
-      onclick: async () => {
-        scene?.cheer();
-        try {
-          paint(await bg('pet:play'));
-        } catch (error) {
-          reportError(error);
-        }
+      onclick: () => {
+        const closed = arcade.classList.toggle('hidden');
+        if (closed) endGame();
       }
     },
-    'Play'
+    'Play …'
   );
+
+  /* ---- mini-games ---- */
+
+  let running: PetGame | null = null;
+
+  const startGame = (kind: PetGame): void => {
+    if (!scene) return toast('Games need the 3D stage.', 'error');
+    running = kind;
+    hud.classList.remove('hidden');
+    scene.play(kind, (status) => {
+      hud.textContent =
+        status.timeLeft >= 0
+          ? `${status.label} · ${status.score} · ${Math.ceil(status.timeLeft)}s — ${status.message}`
+          : `${status.label} · ${status.score} — ${status.message}`;
+      if (status.over) void settle(status.score);
+    });
+    renderArcade();
+  };
+
+  const endGame = (): void => {
+    running = null;
+    scene?.stopGame();
+    hud.classList.add('hidden');
+    renderArcade();
+  };
+
+  async function settle(score: number): Promise<void> {
+    if (!running) return;
+    const kind = running;
+    endGame();
+    try {
+      paint(await bg('pet:game', { score }));
+      toast(`${GAME_LABEL[kind]}: ${score} point${score === 1 ? '' : 's'}`);
+    } catch (error) {
+      reportError(error);
+    }
+  }
+
+  function renderArcade(): void {
+    arcade.replaceChildren(
+      ...(running
+        ? [h('button', { class: 'btn danger', onclick: () => endGame() }, 'Stop')]
+        : PET_GAMES.map((kind) =>
+            h('button', { class: 'btn', onclick: () => startGame(kind) }, GAME_LABEL[kind])
+          )),
+      h('span', { class: 'muted', text: running ? GAME_HINT[running] : 'Play any time — it cheers them up.' })
+    );
+  }
+  renderArcade();
 
   const tidy = confirmingButton('Tidy stale tabs', 'Close them?', 'btn primary', async () => {
     const { closed, pet: next } = await bg('pet:tidy');
@@ -105,9 +173,13 @@ export async function renderPet(container: HTMLElement): Promise<void> {
   });
 
   container.replaceChildren(
+    switcher,
     stage,
+    context,
     h('div', { class: 'row', style: 'margin-top:8px' }, tidy, play),
+    arcade,
     bars,
+    traits,
     issues,
     h('h2', {}, 'Today'),
     habits,
@@ -149,7 +221,73 @@ function statBars(pet: PetSnapshot): HTMLElement[] {
 
 const tone = (value: number): string => (value >= 70 ? 'ok' : value >= 45 ? 'warn' : 'bad');
 
-function issueCards(pet: PetSnapshot, after: () => Promise<void>): HTMLElement[] {
+/** Each pet keeps its own stats, so the roster shows what you are leaving behind. */
+function rosterButtons(pet: PetSnapshot, paint: (next: PetSnapshot) => void): HTMLElement[] {
+  return pet.roster.map((entry) =>
+    h(
+      'button',
+      {
+        class: `pet-chip${entry.active ? ' active' : ''}`,
+        title: `${entry.name} · lv ${entry.level} · ${entry.mood}`,
+        onclick: async () => {
+          if (entry.active) return;
+          try {
+            paint(await bg('pet:switch', { species: entry.species }));
+          } catch (error) {
+            reportError(error);
+          }
+        }
+      },
+      h('b', { text: entry.name }),
+      h('span', { class: tone(entry.health), text: `${entry.health}%` })
+    )
+  );
+}
+
+const CATEGORY_LABEL: Record<string, string> = {
+  cyber: 'Cyber mode',
+  chef: 'Kitchen duty',
+  news: 'Reading the news',
+  academic: 'Deep in a paper',
+  learning: 'Study session',
+  shopping: 'Shopping run',
+  social: 'Scrolling',
+  neutral: 'Just browsing'
+};
+
+function contextStrip(pet: PetSnapshot): HTMLElement {
+  const hours = Math.floor(pet.sessionMinutes / 60);
+  const mins = pet.sessionMinutes % 60;
+  return h(
+    'div',
+    { class: `pet-strip${pet.needsBreak ? ' warn' : ''}` },
+    h('span', { text: CATEGORY_LABEL[pet.category] ?? 'Just browsing' }),
+    h('span', { class: 'muted', text: pet.site || 'no active tab' }),
+    h('span', { class: 'muted', text: hours ? `${hours}h ${mins}m at screen` : `${mins}m at screen` })
+  );
+}
+
+function traitRow(pet: PetSnapshot): HTMLElement {
+  const total = Math.max(1, PET_TRAITS.reduce((sum, trait) => sum + pet.traits[trait], 0));
+  return h(
+    'div',
+    { class: 'pet-trait-row' },
+    PET_TRAITS.map((trait) =>
+      h(
+        'div',
+        { class: `pet-trait ${trait}`, title: `${Math.round(pet.traits[trait])} min` },
+        h('div', { class: 'bar' }, h('i', { style: `width:${Math.round((pet.traits[trait] / total) * 100)}%` })),
+        h('span', { text: TRAIT_LABEL[trait] })
+      )
+    )
+  );
+}
+
+function issueCards(
+  pet: PetSnapshot,
+  after: () => Promise<void>,
+  paint: (next: PetSnapshot) => void
+): HTMLElement[] {
   if (!pet.issues.length) {
     return [h('p', { class: 'hint' }, `${pet.name} is thriving on your habits today.`)];
   }
@@ -158,18 +296,39 @@ function issueCards(pet: PetSnapshot, after: () => Promise<void>): HTMLElement[]
       'div',
       { class: `pet-issue ${issue.severity}` },
       h('span', { text: issue.text }),
-      fixFor(issue, after)
+      fixFor(issue, after, paint)
     )
   );
 }
 
-function fixFor(issue: PetIssue, after: () => Promise<void>): HTMLElement | null {
+function fixFor(
+  issue: PetIssue,
+  after: () => Promise<void>,
+  paint: (next: PetSnapshot) => void
+): HTMLElement | null {
   if (issue.id === 'tabs' || issue.id === 'dead') {
     return confirmingButton('Fix', 'Sure?', 'btn', async () => {
       const { closed } = await bg('pet:tidy');
       toast(closed ? `Closed ${closed} stale tab${closed === 1 ? '' : 's'}` : 'Nothing stale to close');
       await after();
     });
+  }
+  if (issue.id === 'break') {
+    return h(
+      'button',
+      {
+        class: 'btn',
+        onclick: async () => {
+          try {
+            paint(await bg('pet:break'));
+            toast('Break logged — go stretch.');
+          } catch (error) {
+            reportError(error);
+          }
+        }
+      },
+      'Took one'
+    );
   }
   return null;
 }
@@ -223,7 +382,7 @@ function habitGrid(pet: PetSnapshot): HTMLElement {
     ['Focused', `${Math.round(pet.habits.focusMinutes)}m`],
     ['Distracted', `${Math.round(pet.habits.distractMinutes)}m`],
     ['Doomscroll', `${Math.round(pet.habits.doomscrollMinutes)}m`],
-    ['Tasks done', String(pet.habits.tasksDone)]
+    ['Breaks', String(pet.habits.breaks)]
   ];
   return h(
     'div',

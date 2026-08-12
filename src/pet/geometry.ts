@@ -103,6 +103,68 @@ export function disc(segments = 48): Mesh {
   return { positions, normals, indices: new Uint16Array(indices) };
 }
 
+/** Capped cylinder spanning -1..1 on Y, radius 1. */
+export function cylinder(segments = 32): Mesh {
+  return lathe(
+    (v) => {
+      if (v < 0.06) return [v / 0.06, -1];
+      if (v > 0.94) return [(1 - v) / 0.06, 1];
+      return [1, ((v - 0.06) / 0.88) * 2 - 1];
+    },
+    segments,
+    18
+  );
+}
+
+/** Capped cone, wide at the bottom. */
+export function cone(segments = 32): Mesh {
+  return lathe(
+    (v) => (v < 0.08 ? [v / 0.08, -1] : [1 - (v - 0.08) / 0.92, ((v - 0.08) / 0.92) * 2 - 1]),
+    segments,
+    20
+  );
+}
+
+/** Ring of unit radius lying in the XZ plane. */
+export function torus(tubeRadius = 0.2, segments = 34, sides = 14): Mesh {
+  return tube(
+    (t) => [Math.cos(t * Math.PI * 2), 0, Math.sin(t * Math.PI * 2)],
+    () => tubeRadius,
+    segments,
+    sides
+  );
+}
+
+/** Unit cube with hard edges — the only shape here that must not be smoothed. */
+export function box(): Mesh {
+  const faces: [Vec3, Vec3, Vec3][] = [
+    [[0, 0, 1], [1, 0, 0], [0, 1, 0]],
+    [[0, 0, -1], [-1, 0, 0], [0, 1, 0]],
+    [[1, 0, 0], [0, 0, -1], [0, 1, 0]],
+    [[-1, 0, 0], [0, 0, 1], [0, 1, 0]],
+    [[0, 1, 0], [1, 0, 0], [0, 0, -1]],
+    [[0, -1, 0], [1, 0, 0], [0, 0, 1]]
+  ];
+  const positions: number[] = [];
+  const normals: number[] = [];
+  const indices: number[] = [];
+
+  faces.forEach(([n, u, v], face) => {
+    for (const [su, sv] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
+      positions.push(n[0] + u[0] * su + v[0] * sv, n[1] + u[1] * su + v[1] * sv, n[2] + u[2] * su + v[2] * sv);
+      normals.push(n[0], n[1], n[2]);
+    }
+    const base = face * 4;
+    indices.push(base, base + 1, base + 2, base, base + 2, base + 3);
+  });
+
+  return {
+    positions: new Float32Array(positions),
+    normals: new Float32Array(normals),
+    indices: new Uint16Array(indices)
+  };
+}
+
 /**
  * Area-weighted vertex normals, then averaged across coincident positions so that
  * poles and seams shade as one smooth surface.

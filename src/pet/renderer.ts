@@ -183,8 +183,8 @@ void main() {
   vec3 world = aCenter + right * spun.x + up * spun.y;
 
   float tile = aParams.z;
-  vec2 cell = vec2(mod(tile, 2.0), floor(tile * 0.5));
-  vUv = (corner * 0.5 + 0.5) * 0.5 + cell * 0.5;
+  vec2 cell = vec2(mod(tile, 4.0), floor(tile * 0.25));
+  vUv = (corner * 0.5 + 0.5) * vec2(0.25, 0.5) + cell * vec2(0.25, 0.5);
   vTint = vec4(aTint.rgb, aParams.w);
   gl_Position = uViewProj * vec4(world, 1.0);
 }`;
@@ -215,6 +215,9 @@ export class PetRenderer {
   private readonly particleBuffer: WebGLBuffer;
   private readonly particleVao: WebGLVertexArrayObject;
   private readonly atlas: WebGLTexture;
+
+  /** Last frame's camera matrix, so callers can project world points to the canvas. */
+  viewProj: Mat4 = new Float32Array(16);
 
   constructor(canvas: HTMLCanvasElement, atlas: TexImageSource) {
     const gl = canvas.getContext('webgl2', {
@@ -303,6 +306,7 @@ export class PetRenderer {
 
     const view = lookAt(frame.eye, frame.target);
     const viewProj = multiply(perspective(frame.fov, aspect, 0.1, 60), view);
+    this.viewProj = viewProj;
 
     // Backdrop first, with depth off so it never occludes the character.
     gl.disable(gl.DEPTH_TEST);

@@ -50,6 +50,7 @@ export async function renderSettings(container: HTMLElement): Promise<void> {
 
   const pet = h('input', { type: 'checkbox', checked: settings.pet });
   const tabBudget = h('input', { type: 'number', min: '5', step: '5', value: String(settings.tabBudget) });
+  const breakMinutes = h('input', { type: 'number', min: '0', step: '15', value: String(settings.breakMinutes) });
   const focusSites = h('textarea', {
     value: settings.focusSites.join(', '),
     placeholder: 'github.com, docs.google.com'
@@ -86,6 +87,7 @@ export async function renderSettings(container: HTMLElement): Promise<void> {
               connectors: connectors.map((c) => ({ name: c.name, url: c.input.value.trim() })),
               pet: pet.checked,
               tabBudget: Math.max(5, Number(tabBudget.value) || 20),
+              breakMinutes: Math.max(0, Number(breakMinutes.value) || 0),
               focusSites: domainsOf(focusSites),
               distractSites: domainsOf(distractSites)
             }
@@ -153,6 +155,8 @@ export async function renderSettings(container: HTMLElement): Promise<void> {
     h('div', { class: 'inline' }, pet, h('span', {}, 'Track habits and show the pet on the toolbar icon')),
     h('label', {}, 'Tab budget (energy drains past this many open tabs)'),
     tabBudget,
+    h('label', {}, 'Nag for a break after this many minutes at the screen (0 = never)'),
+    breakMinutes,
     h('label', {}, 'Sites that count as focused work'),
     focusSites,
     h('label', {}, 'Sites that count as distraction'),

@@ -217,7 +217,7 @@ page to research graph**.
 
 ---
 
-### 7. Byte, the habit-powered virtual pet
+### 7. Byte and Gugu, the habit-powered virtual pets
 
 A 3D companion lives on the toolbar button and in the **Pet** tab. Its health is a pure
 function of your digital habits — nothing can be topped up directly, so the only way to
@@ -232,11 +232,45 @@ make it better is to change what drains it.
 
 Health is the weighted mean, and it drives everything you see: colour, posture, ear droop,
 blink rate, a rain cloud when things are grim, and the face drawn onto the toolbar icon
-(with the current health as its badge). The mood also shows through the antenna light, so
-it stays readable even when the pet is looking away.
+(with the current health as its badge). The mood also shows through the antenna light — or
+Gugu's hair clip — so it stays readable even when the pet is looking away.
+
+**Two pets, two sets of stats.** *Byte* is a mint blob; *Gugu* is a chibi in a duck
+kigurumi. Switch between them at the top of the Pet tab. Clutter is environmental so a mess
+reaches both, but attention — focus, joy, xp, traits — only ever reaches the active one.
+The pet you are not looking after naps: it recovers energy slowly and misses you a little.
+
+**Tab Overload Guardian.** Past your budget the pet starts fidgeting; past double it paces
+across the stage flinging sweat with an alarm over its head; past triple it keels over with
+X eyes and stops responding until you tidy up.
+
+**It reacts to where you are.** The active tab's domain puts it in costume and changes what
+it says — a mortarboard on learning sites, a pirate hat while shopping, a chef's toque on
+recipe blogs, a cyber visor on dev sites, reading glasses on the news. Open a research
+paper and it falls asleep on you.
+
+**It levels into something.** Time on each kind of site feeds a trait — Cyber, Chef, Wisdom
+or Zen — and the leading one becomes the pet's title, from *Fresh Hatchling* up to
+*Circuit Sprite* or *Kitchen Gremlin*.
+
+**It paces you.** After two unbroken hours at the browser (configurable, 0 disables) it
+curls up, nags, and won't settle until you log a break — which is also the only way to earn
+Zen. Five minutes away from the browser resets the clock on its own.
+
+**Three mini-games, any time.** **Play …** opens an arcade bar under the stage; the games run
+on the pet's own 3D stage rather than over a web page.
+
+| Game | How it plays |
+|---|---|
+| **Catch** | Berry treats pop up around the pet for 30 seconds. Tap each one before it fades. |
+| **Feed** | Snacks fall from above; move your pointer to steer the pet under them. |
+| **Copycat** | The three orbs flash a sequence. Click them back in order; one mistake ends the round. |
+
+Winning cheers the pet up — joy, a little energy and xp — capped at six games a day so it
+stays a treat rather than a way to farm a healthy pet.
 
 - **Tidy stale tabs** closes every unpinned, non-audible tab untouched for 8+ hours — the
-  only thing that restores *Kempt*.
+  only thing that restores *Kempt*. It always takes two clicks.
 - **Tasks** are the pet's food. Checking one off is a full meal; so is running a
   fact-check or adding a source to the research graph.
 - Poke the pet, or drag across the stage to look around it.
@@ -258,7 +292,8 @@ Turn the whole thing off with a single setting; the toolbar icon reverts to the 
 | Inline badges | on | Inject trust badges into the page DOM |
 | DeepWiki links | on | Ask deepwiki.com whether the GitHub repo you're on has a generated wiki |
 | Virtual pet | on | Track habits, and draw the pet onto the toolbar icon |
-| Tab budget | 20 | Energy starts draining past this many open tabs |
+| Tab budget | 20 | Energy starts draining past this many open tabs; 2x means panic, 3x means fainting |
+| Break reminder | 120 min | Unbroken screen time before the pet demands a stretch (0 disables) |
 | Focus sites | 15 presets | Comma-separated suffixes that count as real work |
 | Distraction sites | 12 presets | Comma-separated suffixes that drain focus |
 | Connectors | GitHub / Notion / Figma preset | URL templates using `{q}` |
@@ -318,8 +353,12 @@ src/pet/
   math.ts              mat4 / vec3, just enough for one scene
   geometry.ts          procedural meshes: lathes, tubes, parametric patches
   renderer.ts          WebGL2 forward renderer (wrapped diffuse, rim, blobs, sprites)
-  model.ts             the character itself: parts, palette, mood-driven pose
-  scene.ts             render loop, particles, pointer tracking
+  rig.ts               shared meshes, palettes, pose maths, costumes
+  byte.ts              the blob character
+  gugu.ts              the duck-kigurumi character
+  games.ts             the three mini-games, rendering-free
+  model.ts             species dispatch and mood blending
+  scene.ts             render loop, particles, pointer tracking, game hit-testing
 src/content/
   index.ts             entry point
   rail.ts              side rail (Facts / Tailor / Tools)
@@ -357,7 +396,8 @@ the full message protocol, and the storage layout.
   unless you enable ambient mode.
 - The pet's habit tracking never leaves your machine and never reaches the model. It reads
   the active tab's **hostname** only — never the path, query or page content — and stores
-  nothing but running counters in `chrome.storage.local`.
+  nothing but running counters in `chrome.storage.local`. Site categories are matched
+  against a list shipped inside the extension; no lookup leaves the browser.
 - Fact-checking reflects the model's knowledge; it does not perform live web retrieval.
   Treat verdicts as a prompt to look closer, not as ground truth. Citations are named
   conservatively and URLs are omitted when the model isn't confident.

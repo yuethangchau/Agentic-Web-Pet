@@ -123,7 +123,10 @@ const handlers: MessageHandlers = {
   'monitors:check': ({ id }) => monitors.checkMonitor(id, { notify: false }),
 
   'pet:get': () => pet.snapshot(),
-  'pet:play': () => pet.play(),
+  'pet:switch': ({ species }) => pet.switchTo(species),
+  'pet:play': () => pet.snapshot(),
+  'pet:game': ({ score }) => pet.scoreGame(score),
+  'pet:break': () => pet.takeBreak(),
   'pet:tidy': () => pet.tidy(),
   'pet:rename': ({ name }) => pet.rename(name),
   'pet:tasks': () => pet.listTasks(),

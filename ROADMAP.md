@@ -271,6 +271,12 @@ requiring a manual re-save.
 
 Things that look like obvious improvements and aren't.
 
+**Mini-games injected while pages load.** The games themselves ship, but they live in the
+side panel where the extension already owns the surface. Triggering them from page loads
+needs a content script that guesses "this page is slow" plus an interactive overlay on
+somebody else's app, during the exact window when the page is about to take focus back. The
+failure mode is a game appearing over a half-loaded banking form.
+
 **A framework.** React or Svelte would add a build step, a runtime, and a bundle several
 times the size, to render what is currently a few hundred lines of DOM calls. The UI isn't
 complex enough to need reconciliation.
