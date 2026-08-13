@@ -162,6 +162,8 @@ so no caller has to guess how failures arrive.
 | `graph:synthesis` / `graph:synthesize` | Read / build the synthesis |
 | `graph:collectOpenTabs` | Summarise up to 10 open tabs |
 | `monitors:list` / `:add` / `:remove` / `:check` | Manage and run monitors |
+| `api:status` / `:toggle` / `:record` / `:clear` | Record and read a site's private API surface |
+| `api:export` / `api:explain` | Emit TypeScript or OpenAPI / describe the protocol |
 | `ui:openPanel` / `ui:openTab` | Open the side panel / a new tab |
 
 **Worker → content** (fire and forget, from commands and context menus):
@@ -310,7 +312,16 @@ chrome.storage.local       ← this machine only
 ├── petRuntime             last tick, site streak, screen-time session, per-tab last-seen
 ├── petTasks               the to-do list that feeds the pet
 └── monitors               monitor definitions + last state, hash, result
+
+chrome.storage.session     ← this browser session, unreadable from content scripts
+├── api:recording          origins the recorder is armed for, max 8
+└── api:surface            per origin, the merged routes: names and types, no values
 ```
+
+Recorded API traffic lives in `session` for two reasons: it is not readable from a content
+script, and it is gone when the browser closes. Recording is never restored on startup —
+`initApi()` clears the list and drops the registration, so the recorder can only ever be
+running because you switched it on in this session.
 
 The pet writes on a one-minute alarm, so its state must survive worker eviction between
 every tick. `petRuntime.lastTick` is what makes that safe: vitals advance by the elapsed
@@ -366,6 +377,9 @@ Consequences the code has to respect, and does:
 
   src/sidepanel/*.ts ──────┬─ esbuild ─► dist/sidepanel.js    (ESM)
   src/lib/*.ts  ───────────┘
+
+  src/content/recorder.ts ─┬─ esbuild ─► dist/recorder.js     (IIFE — injected into
+  src/lib/shape.ts  ───────┘                                   the page's MAIN world)
 
   manifest.json, *.css, *.html, icons/  ──── copied verbatim ────► dist/
 ```
@@ -429,3 +443,33 @@ in server logs, referrers or browser history.
 Rendered model output is never inserted as raw HTML. The Markdown renderer escapes first,
 then applies a small subset of formatting, so a prompt-injected `<script>` in a rewritten
 article stays inert text. There's a test for exactly that.
+
+### The API inspector's boundary
+
+The recorder is the one piece of our code that runs *inside* the page, in the MAIN world,
+because that is the only place `fetch`, `XMLHttpRequest` and `WebSocket` can be wrapped. It
+is therefore treated as untrusted, and two rules keep that safe:
+
+**It captures no values.** Bodies are turned into a shape — key names and JSON types — in
+the page, and the text is dropped there. Header names are kept, header values never read.
+Query parameter names are kept, values dropped. Identifier-looking path segments collapse
+to `{id}`. So there is no request in which a token, a cookie or a row of personal data
+could reach storage or the model; the export is derived from names and types alone.
+
+**A page cannot point the recorder elsewhere.** The origin is taken from the sender the
+browser reports, never from the message. Only our own extension pages may name an origin,
+and it must parse as a bare `http(s)` origin with no wildcard, because that string becomes
+a match pattern. Everything arriving over the `postMessage` bridge is rate limited and
+rebuilt field by field in the worker before it is merged.
+
+```
+   MAIN world              ISOLATED world           SERVICE WORKER
+   recorder.js             content.js               background.js
+   ───────────             ──────────               ─────────────
+   fetch/XHR/WS
+     │ shape, drop text
+     ▼
+   postMessage ─────────►  same-origin check   ──►  origin from sender,
+   (names + types)         rate limit               coerce every field,
+                                                    merge into the surface
+```

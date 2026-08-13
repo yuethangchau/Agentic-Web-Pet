@@ -136,6 +136,32 @@ th { color: var(--muted); font-weight: 600; }
 svg.graph { width: 100%; border: 1px solid var(--line); border-radius: 8px; }
 svg.graph text { font-size: 9px; fill: currentColor; }
 
+/* ---- API inspector ---- */
+
+.api-routes { margin-top: 6px; }
+.api-route {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  padding: 3px 0;
+  border-top: 1px solid var(--line);
+  font-size: 11px;
+}
+.api-method { flex: none; min-width: 40px; font-weight: 600; color: var(--accent); }
+.api-path {
+  flex: 1;
+  word-break: break-all;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+.api-explain {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
+  font-size: 12px;
+}
+.api-explain ul { margin: 4px 0; padding-left: 16px; }
+.api-explain li { margin: 2px 0; }
+
 /* ---- virtual pet ---- */
 
 .pet-switch { display: flex; gap: 6px; margin-bottom: 8px; }

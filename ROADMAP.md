@@ -141,8 +141,8 @@ where you've already accepted automatic sending.
 ### Cache the extraction
 **Impact: low · Effort: low**
 
-`extractPage` walks and clones the DOM on every action. On a heavy page that's noticeable,
-and switching tabs in the rail can redo it. Memoise per page load.
+`extractPage` walks the DOM on every action. On a heavy page that's noticeable, and
+switching tabs in the rail can redo it. Memoise per page load.
 
 ---
 

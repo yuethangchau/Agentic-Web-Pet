@@ -276,6 +276,47 @@
   gap: 6px;
   margin-top: 12px;
 }
+
+.awc-api-note {
+  margin-top: 6px;
+  font-size: 10px;
+  line-height: 1.4;
+  color: var(--awc-muted);
+}
+.awc-api-host {
+  margin-bottom: 10px;
+}
+.awc-api-hostname {
+  font-size: 11px;
+  font-weight: 600;
+  margin-bottom: 3px;
+  word-break: break-all;
+}
+.awc-api-route {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  padding: 3px 0;
+  border-top: 1px solid var(--awc-line);
+  font-size: 11px;
+}
+.awc-api-method {
+  flex: none;
+  min-width: 38px;
+  font-weight: 600;
+  color: var(--awc-accent);
+}
+.awc-api-path {
+  flex: 1;
+  word-break: break-all;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+.awc-api-calls,
+.awc-api-lock {
+  flex: none;
+  color: var(--awc-muted);
+  font-variant-numeric: tabular-nums;
+}
 .awc-modes {
   display: flex;
   flex-direction: column;

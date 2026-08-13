@@ -30,12 +30,44 @@ export function findArticleRoot(doc: Document = document): HTMLElement {
   return best;
 }
 
-export function extractPage(doc: Document = document, maxChars = 12000): Page {
-  const clone = findArticleRoot(doc).cloneNode(true) as HTMLElement;
-  clone.querySelectorAll(NOISE).forEach((node) => node.remove());
+const BLOCK_TAGS = new Set([
+  'P', 'DIV', 'SECTION', 'ARTICLE', 'LI', 'UL', 'OL', 'DL', 'DD', 'DT', 'TABLE', 'TR', 'TD', 'TH',
+  'H1', 'H2', 'H3', 'H4', 'H5', 'H6', 'BLOCKQUOTE', 'PRE', 'BR', 'HR', 'FIGCAPTION'
+]);
 
-  const text = (clone.innerText || clone.textContent || '')
+/**
+ * Reads text in place. Cloning the subtree would re-parse every `srcset` in it, which
+ * Chrome reports as a "Dropped srcset candidate" extension error on image-heavy pages.
+ */
+function readText(root: Element): string {
+  const parts: string[] = [];
+
+  const walk = (node: Node): void => {
+    if (node.nodeType === Node.TEXT_NODE) {
+      const value = node.nodeValue ?? '';
+      // Whitespace-only nodes are the spacing between inline elements; keep one space.
+      if (value) parts.push(/\S/.test(value) ? value : ' ');
+      return;
+    }
+    if (node.nodeType !== Node.ELEMENT_NODE) return;
+
+    const el = node as Element;
+    if (el.matches(NOISE)) return;
+
+    const block = BLOCK_TAGS.has(el.tagName);
+    if (block) parts.push('\n');
+    for (const child of el.childNodes) walk(child);
+    if (block) parts.push('\n');
+  };
+
+  walk(root);
+  return parts.join('');
+}
+
+export function extractPage(doc: Document = document, maxChars = 12000): Page {
+  const text = readText(findArticleRoot(doc))
     .replace(/[ \t\u00a0]+/g, ' ')
+    .replace(/ ?\n ?/g, '\n')
     .replace(/\n{3,}/g, '\n\n')
     .trim();
 

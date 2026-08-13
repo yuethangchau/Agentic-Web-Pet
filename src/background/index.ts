@@ -1,8 +1,10 @@
 import { errorMessage } from '../lib/errors';
 import type { MessageHandlers, MessageType, TabMessage } from '../lib/messages';
 import { getSettings, saveSettings } from '../lib/store';
-import type { GraphDoc, Page } from '../lib/types';
+import { API_FORMATS, type GraphDoc, type Page } from '../lib/types';
+import { asEnum, asString } from '../lib/coerce';
 import { analyzeClaims, bridgeSelection, rewritePage, summarizePage } from './analysis';
+import * as api from './api';
 import { explainCode, repoWiki } from './code';
 import * as graph from './graph';
 import * as monitors from './monitors';
@@ -30,11 +32,13 @@ chrome.runtime.onInstalled.addListener(() => {
   });
   run(monitors.initMonitors());
   run(pet.initPet());
+  run(api.initApi());
 });
 
 chrome.runtime.onStartup.addListener(() => {
   run(monitors.initMonitors());
   run(pet.initPet());
+  run(api.initApi());
 });
 
 chrome.sidePanel?.setPanelBehavior?.({ openPanelOnActionClick: true }).catch(() => {});
@@ -122,6 +126,15 @@ const handlers: MessageHandlers = {
   },
   'monitors:check': ({ id }) => monitors.checkMonitor(id, { notify: false }),
 
+  'api:status': ({ origin }, sender) => api.surface(api.senderOrigin(sender, origin)),
+  'api:toggle': ({ origin, on }, sender) => api.toggleRecording(api.senderOrigin(sender, origin), on === true),
+  'api:record': ({ samples }, sender) => api.recordSamples(api.senderOrigin(sender), samples),
+  'api:clear': ({ origin }, sender) => api.clearSurface(api.senderOrigin(sender, origin)),
+  'api:export': ({ origin, host, format }, sender) =>
+    api.exportSurface(api.senderOrigin(sender, origin), asString(host), asEnum(API_FORMATS, format)),
+  'api:explain': ({ origin, host }, sender) =>
+    api.explainSurface(api.senderOrigin(sender, origin), asString(host)),
+
   'pet:get': () => pet.snapshot(),
   'pet:switch': ({ species }) => pet.switchTo(species),
   'pet:play': () => pet.snapshot(),
@@ -165,7 +178,9 @@ chrome.runtime.onMessage.addListener(
       }
     };
 
-    Promise.resolve(handler(message, sender))
+    // A handler that rejects an argument throws before returning a promise; the async
+    // wrapper turns that into a rejection so it still comes back as { ok: false }.
+    (async () => handler(message, sender))()
       .then((data) => respond({ ok: true, data }))
       .catch((error: unknown) => respond({ ok: false, error: errorMessage(error) }));
     return true; // keep the channel open for the async response

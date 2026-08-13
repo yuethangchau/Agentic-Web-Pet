@@ -452,7 +452,7 @@ try {
     );
 
     // Semantic Web Tailor
-    await page.eval(`${rail}.querySelectorAll(".awc-tab")[1].click()`);
+    await page.eval(`[...${rail}.querySelectorAll(".awc-tab")].find(b => b.textContent === "Tailor").click()`);
     await sleep(300);
     await page.eval(`${rail}.querySelector(".awc-modes .awc-btn").click()`);
     check('page rewritten in place', await page.waitFor('!!document.querySelector(".awc-rewrite-body h1")'));
@@ -485,7 +485,7 @@ try {
     check('bridge produces a ticket-ready note', /Copy note/.test(bridgeText || ''));
 
     // Research graph
-    await page.eval(`${rail}.querySelectorAll(".awc-tab")[2].click()`);
+    await page.eval(`[...${rail}.querySelectorAll(".awc-tab")].find(b => b.textContent === "Tools").click()`);
     await sleep(300);
     await page.eval(`${rail}.querySelector(".awc-btn").click()`);
     await sleep(3000);
@@ -648,6 +648,31 @@ try {
   await panel.eval('document.querySelector(\'[data-tab="settings"]\').click()');
   await sleep(600);
   check('settings tab renders provider controls', /Provider/.test(await panel.eval('document.body.innerText') || ''));
+
+  /* API inspector: recording is scoped to one origin and a page may only record itself */
+  const site = `http://127.0.0.1:${PORT}`;
+  const idle = JSON.parse(await panel.call({ type: 'api:status', origin: site }));
+  check('api: status starts idle', idle?.ok === true && idle.data.recording === false, JSON.stringify(idle).slice(0, 140));
+  const on = JSON.parse(await panel.call({ type: 'api:toggle', origin: site, on: true }));
+  check('api: recording can be started for an origin', on?.data?.recording === true, JSON.stringify(on).slice(0, 140));
+  const registered = await panel.eval(
+    'chrome.scripting.getRegisteredContentScripts({ ids: ["awc-recorder"] }).then(s => JSON.stringify(s))'
+  );
+  check('api: recorder registered in the MAIN world', /"world":"MAIN"/.test(registered || ''), String(registered).slice(0, 160));
+  check(
+    'api: recorder is scoped to the recorded origin only',
+    /127\.0\.0\.1/.test(registered || '') && !/<all_urls>|\*:\/\//.test(registered || ''),
+    String(registered).slice(0, 160)
+  );
+  const wildcard = JSON.parse(await panel.call({ type: 'api:toggle', origin: 'https://*.example.com', on: true }));
+  check('api: a wildcard origin is rejected', wildcard?.ok === false, JSON.stringify(wildcard).slice(0, 120));
+  const off = JSON.parse(await panel.call({ type: 'api:toggle', origin: site, on: false }));
+  check('api: recording can be stopped', off?.data?.recording === false);
+  const cleared = await panel.eval(
+    'chrome.scripting.getRegisteredContentScripts({ ids: ["awc-recorder"] }).then(s => JSON.stringify(s))'
+  );
+  check('api: stopping unregisters the recorder', cleared === '[]', String(cleared).slice(0, 120));
+
   panel.close();
 } catch (err) {
   console.log('FAIL harness ::', err.message);

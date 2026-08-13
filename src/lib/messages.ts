@@ -1,5 +1,8 @@
 import type {
   Analysis,
+  ApiExplanation,
+  ApiFormat,
+  ApiSurface,
   Bridge,
   CodeExplanation,
   CodeSnippet,
@@ -48,6 +51,17 @@ export interface Messages {
   'monitors:add': { payload: NewMonitor; result: Monitor };
   'monitors:remove': { payload: { id: string }; result: Monitor[] };
   'monitors:check': { payload: { id: string }; result: Monitor };
+
+  // `origin` is honoured only from the side panel; a content script always gets its own.
+  'api:status': { payload: { origin?: string }; result: ApiSurface };
+  'api:toggle': { payload: { origin?: string; on: boolean }; result: ApiSurface };
+  'api:record': { payload: { samples: unknown }; result: void };
+  'api:clear': { payload: { origin?: string }; result: ApiSurface };
+  'api:export': {
+    payload: { origin?: string; host: string; format: ApiFormat };
+    result: { filename: string; content: string };
+  };
+  'api:explain': { payload: { origin?: string; host: string }; result: ApiExplanation };
 
   'pet:get': { payload: void; result: PetSnapshot };
   'pet:switch': { payload: { species: PetSpecies }; result: PetSnapshot };

@@ -110,6 +110,19 @@ export async function localSet<T>(key: string, value: T): Promise<void> {
   await chrome.storage.local.set({ [key]: value });
 }
 
+/**
+ * Session storage is cleared when the browser closes and, unlike `local`, is not
+ * readable from content scripts. Recorded API traffic lives here for both reasons.
+ */
+export async function sessionGet<T>(key: string, fallback: T): Promise<T> {
+  const data = await chrome.storage.session.get(key);
+  return (data[key] as T | undefined) ?? fallback;
+}
+
+export async function sessionSet<T>(key: string, value: T): Promise<void> {
+  await chrome.storage.session.set({ [key]: value });
+}
+
 export function hashKey(prefix: string, text: string): string {
   let h = 5381;
   for (let i = 0; i < text.length; i++) h = ((h << 5) + h + text.charCodeAt(i)) | 0;

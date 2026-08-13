@@ -177,3 +177,24 @@ URL: ${page.url}
 ---
 ${page.text}`
 };
+
+export const API_EXPLAIN = {
+  system:
+    'You are a protocol analyst reading a reconstructed API surface. You were given route ' +
+    'names, key names and types only — never any values — so you describe structure and ' +
+    'intent, and you say "unclear from the traffic" rather than inventing behaviour.',
+  user: (host: string, outline: string): string => `Explain how this private API works.
+
+Return JSON:
+{
+  "summary": "<=40 words: what this API is for and how it is organised",
+  "auth": "<=30 words on how requests appear to be authenticated, from header names alone; say 'no auth headers observed' if none",
+  "flows": ["<=20 words each: a sequence of calls that plausibly belongs together, max 5"],
+  "notes": ["<=20 words each: a pagination scheme, an id convention, an inconsistency worth knowing, max 4"]
+}
+
+HOST: ${host}
+OBSERVED ROUTES (names and types only):
+${outline}`
+};
+

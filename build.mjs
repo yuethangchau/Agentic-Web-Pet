@@ -15,7 +15,9 @@ const common = {
 const builds = [
   { ...common, entryPoints: { background: 'src/background/index.ts' }, outdir, format: 'esm' },
   { ...common, entryPoints: { sidepanel: 'src/sidepanel/sidepanel.ts' }, outdir, format: 'esm' },
-  { ...common, entryPoints: { content: 'src/content/index.ts' }, outdir, format: 'iife' }
+  { ...common, entryPoints: { content: 'src/content/index.ts' }, outdir, format: 'iife' },
+  // Injected into the page's own world on demand, so it must not touch any chrome.* API.
+  { ...common, entryPoints: { recorder: 'src/content/recorder.ts' }, outdir, format: 'iife' }
 ];
 
 async function copyStatic() {

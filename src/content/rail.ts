@@ -3,12 +3,13 @@ import { extractPage } from '../lib/extract';
 import { REWRITE_MODES } from '../lib/prompts';
 import type { Analysis, Claim, Verdict } from '../lib/types';
 import { REWRITE_MODE_IDS, VERDICTS } from '../lib/types';
+import { apiView, stopApiPolling } from './api';
 import { applyInline, clearInline } from './inline';
 import { renderLineage } from './lineage';
 import { applyRewrite, isRewritten, restoreOriginal } from './rewrite';
 import { bg, bgAction, createShadowHost, h, toast, VERDICT } from './ui';
 
-type Tab = 'facts' | 'tailor' | 'tools';
+type Tab = 'facts' | 'tailor' | 'tools' | 'api';
 
 interface RailState {
   tab: Tab;
@@ -50,7 +51,8 @@ export function toggleRail(force?: boolean): void {
   if (!rail) return;
   const open = force ?? !rail.classList.contains('open');
   rail.classList.toggle('open', open);
-  if (open && !state.analysis && !state.busy) void analyze();
+  if (!open) stopApiPolling();
+  if (open && state.tab === 'facts' && !state.analysis && !state.busy) void analyze();
 }
 
 export function openRail(tab?: Tab): void {
@@ -107,6 +109,7 @@ function tabs(): HTMLElement {
   const items: [Tab, string][] = [
     ['facts', 'Facts'],
     ['tailor', 'Tailor'],
+    ['api', 'API'],
     ['tools', 'Tools']
   ];
   return h(
@@ -129,8 +132,11 @@ function tabs(): HTMLElement {
 }
 
 function body(): HTMLElement {
+  // The API tab polls while recording; never leave that running behind another tab.
+  if (state.tab !== 'api') stopApiPolling();
   if (state.tab === 'facts') return factsView();
   if (state.tab === 'tailor') return tailorView();
+  if (state.tab === 'api') return apiView(render);
   return toolsView();
 }
 

@@ -193,6 +193,82 @@ export interface Connector {
   url: string;
 }
 
+/* ---- API inspector ---- */
+
+/**
+ * The shape of a JSON document: key names and types, never values.
+ * `nullable` records that null was also observed in that position.
+ */
+export type Shape =
+  | { t: 'string' | 'number' | 'boolean' | 'null' | 'unknown'; nullable?: boolean }
+  | { t: 'array'; of: Shape; nullable?: boolean }
+  | { t: 'object'; fields: Record<string, ShapeField>; nullable?: boolean };
+
+export interface ShapeField {
+  shape: Shape;
+  optional: boolean;
+}
+
+export const API_KINDS = ['rest', 'graphql', 'ws'] as const;
+export type ApiKind = (typeof API_KINDS)[number];
+
+/**
+ * One observed call, as posted by the page-world recorder. Everything here is
+ * untrusted until it goes through `coerceSample` — a hostile page can forge it.
+ */
+export interface ApiSample {
+  kind: ApiKind;
+  method: string;
+  /** Origin + pathname only. The recorder strips the query string before posting. */
+  url: string;
+  status: number;
+  ms: number;
+  /** Header *names* only. Values are never captured. */
+  headers: string[];
+  /** Query parameter *names* only. */
+  query: string[];
+  request: Shape | null;
+  response: Shape | null;
+}
+
+/** Every sample of one route, merged. */
+export interface ApiEndpoint {
+  id: string;
+  kind: ApiKind;
+  method: string;
+  host: string;
+  origin: string;
+  /** Templated: `/users/{id}/orders`. Query strings are dropped entirely. */
+  path: string;
+  params: string[];
+  query: string[];
+  /** Auth-ish header names seen on this route, never their values. */
+  auth: string[];
+  statuses: number[];
+  calls: number;
+  ms: number;
+  request: Shape | null;
+  response: Shape | null;
+  at: number;
+}
+
+export interface ApiSurface {
+  origin: string;
+  recording: boolean;
+  endpoints: ApiEndpoint[];
+}
+
+export const API_FORMATS = ['typescript', 'openapi'] as const;
+export type ApiFormat = (typeof API_FORMATS)[number];
+
+export interface ApiExplanation {
+  summary: string;
+  auth: string;
+  flows: string[];
+  notes: string[];
+  at: number;
+}
+
 /* ---- virtual pet ---- */
 
 export const PET_MOODS = ['ecstatic', 'happy', 'content', 'bored', 'sleepy', 'sad', 'sick'] as const;
